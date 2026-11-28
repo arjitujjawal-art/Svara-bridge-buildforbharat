@@ -8,6 +8,7 @@ export class Recorder {
   private boundary: Boundary | null = null;
   private stopped = false;
   private releaseDetector?: () => void;
+  public analyser?: AnalyserNode;
 
   private constructor(
     private context: AudioContext,
@@ -15,7 +16,19 @@ export class Recorder {
     private input: MediaStreamAudioSourceNode,
     private processor: AudioWorkletNode,
     private chunks: Float32Array[],
-  ) {}
+    analyser?: AnalyserNode,
+  ) {
+    this.analyser = analyser;
+  }
+
+  getEnergy(): number {
+    if (!this.analyser || this.stopped) return 0;
+    const data = new Uint8Array(this.analyser.frequencyBinCount);
+    this.analyser.getByteFrequencyData(data);
+    let sum = 0;
+    for (let i = 0; i < data.length; i++) sum += data[i];
+    return Math.min(1, (sum / data.length) / 80);
+  }
 
   static async start(
     finish: () => void, waitMs: number, report: (message: string) => void, signal?: AbortSignal,
@@ -40,6 +53,15 @@ export class Recorder {
       await context.audioWorklet.addModule(new URL("./capture.worklet.js", import.meta.url));
       signal?.throwIfAborted();
       const input = context.createMediaStreamSource(stream);
+      let analyser: AnalyserNode | undefined;
+      try {
+        analyser = context.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.4;
+        input.connect(analyser);
+      } catch {
+        // Analyser node is optional
+      }
       const processor = new AudioWorkletNode(context, "svara-capture", { channelCount: 1 });
       const chunks: Float32Array[] = [];
       const silence = context.createGain();
@@ -47,7 +69,7 @@ export class Recorder {
       processor.connect(silence).connect(context.destination);
       const maxFrames = Math.floor(context.sampleRate * MAX_SECONDS);
       let samples = 0;
-      const recorder = new Recorder(context, stream, input, processor, chunks);
+      const recorder = new Recorder(context, stream, input, processor, chunks, analyser);
       let detect: ((block: Float32Array) => void) | undefined;
       const bufferedFrames: Float32Array[] = [];
       let backlog = 0;

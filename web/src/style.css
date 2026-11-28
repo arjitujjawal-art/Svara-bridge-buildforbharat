@@ -1,34 +1,861 @@
-:root { font-family: system-ui, "Noto Sans Devanagari", sans-serif; color: #172c2c; background: #f6f7f3; }
-* { box-sizing: border-box; }
-body { margin: 0; }
-header { min-height: 64px; border-bottom: 1px solid #c5d6cd; display: flex; align-items: center; gap: 1rem; padding: .75rem max(1rem, calc((100vw - 46rem) / 2)); }
-header a { font-size: 1.25rem; font-weight: 800; text-decoration: none; }
-header span { font-size: .8rem; font-weight: 700; letter-spacing: .08em; }
-main { width: min(100% - 2rem, 46rem); margin: 2rem auto 4rem; }
-nav { float: right; padding: 1.1rem 1rem .5rem; }
-h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; margin: 0 0 1rem; }
-h2 { font-size: 1.3rem; margin: 0 0 .75rem; }
-section, .appointment { border: 1px solid #c5d6cd; border-radius: 1rem; padding: 1rem; background: white; margin: 1rem 0; }
-.appointment { display: grid; gap: .35rem; background: #e2efe7; }
-.review { background: #fbf3dd; border-color: #cfbe8d; }
-.sentence { font-size: 1.25rem; line-height: 1.65; }
-.actions, form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-button, .button, input, select, textarea { font: inherit; }
-button, .button { min-height: 56px; max-width: 100%; background: white; color: #153a34; border: 1px solid #517168; border-radius: .65rem; padding: .6rem .85rem; font-weight: 650; cursor: pointer; }
-.button { display: inline-flex; align-items: center; text-decoration: none; }
-.primary { background: #175d49; border-color: #175d49; color: white; }
-button:disabled { cursor: default; opacity: .5; }
-.scan, :focus-visible { outline: 3px solid #a9500a; outline-offset: 3px; }
-label { display: grid; gap: .25rem; margin: .6rem 0; }
-input, select, textarea { padding: .55rem; min-height: 48px; max-width: 100%; border: 1px solid #517168; background: #fff; color: #172c2c; border-radius: .5rem; }
-textarea { min-height: 6rem; }
-fieldset { border-color: #c3b788; border-radius: .6rem; min-width: 0; padding: .75rem; }
-.history { padding: 0; list-style: none; }
-.history li { border-bottom: 1px solid #c5d6cd; padding: .65rem 0; overflow-wrap: anywhere; }
-.history p { margin: .4rem 0; }
-.history button { display: block; margin: .5rem 0 0; }
-a { color: #175d49; }
-audio { max-width: 100%; }
-dl div { display: flex; gap: 1rem; }
-dd { margin: 0; }
-@media (max-width: 480px) { .actions > button, form > * { width: 100%; } }
+/* ==========================================================================
+   SVARABRIDGE — ENDEL-INSPIRED IMMERSIVE AUDIO INTERFACE
+   Strict monochromatic foundation, generative visual system, calm, accessible
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@300;400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&display=swap');
+
+:root {
+  /* Strict Monochromatic Palette */
+  --bg-deep: #050505;
+  --surface-base: #101010;
+  --surface-elevated: #181818;
+  --surface-highlight: #222222;
+  --border-subtle: #242424;
+  --border-strong: #383838;
+  --border-active: #555555;
+
+  /* Typography */
+  --text-primary: #F5F5F5;
+  --text-secondary: #A1A1A1;
+  --text-muted: #686868;
+  --text-faint: #444444;
+  --text-inverse: #050505;
+
+  /* Pure White Interactive Anchor */
+  --pure-white: #FFFFFF;
+
+  /* State Signals (Muted, Functional Only) */
+  --status-success: #9BC9A8;
+  --status-success-bg: rgba(155, 201, 168, 0.08);
+  --status-success-border: rgba(155, 201, 168, 0.25);
+
+  --status-warning: #E5BB78;
+  --status-warning-bg: rgba(229, 187, 120, 0.08);
+  --status-warning-border: rgba(229, 187, 120, 0.25);
+
+  --status-error: #E58E8E;
+  --status-error-bg: rgba(229, 142, 142, 0.08);
+  --status-error-border: rgba(229, 142, 142, 0.25);
+
+  /* Typography Stacks */
+  --font-sans: 'Inter', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-editorial: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'Space Mono', 'SF Mono', Consolas, monospace;
+
+  /* Transitions */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 180ms;
+  --duration-medium: 300ms;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+body {
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
+  min-height: 100vh;
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+}
+
+@media (min-width: 768px) {
+  body {
+    padding-bottom: 4rem;
+  }
+}
+
+.font-mono { font-family: var(--font-mono); }
+.font-editorial { font-family: var(--font-editorial); }
+
+/* ==========================================================================
+   NAVIGATION — MINIMAL MONOCHROME
+   ========================================================================== */
+
+/* Top bar (Desktop & Mobile Header) */
+.svara-top-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(5, 5, 5, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.85rem 1.25rem;
+}
+
+.svara-nav-inner {
+  max-width: 52rem;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.svara-brand-zone {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.svara-logo-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+  color: var(--text-primary);
+}
+
+.svara-logo-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pure-white);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.7);
+  display: inline-block;
+}
+
+.svara-logo-text {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.svara-tagline {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  letter-spacing: 0.14em;
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .svara-tagline {
+    display: inline-block;
+  }
+}
+
+.svara-nav-desktop {
+  display: none;
+  gap: 0.35rem;
+}
+
+@media (min-width: 640px) {
+  .svara-nav-desktop {
+    display: flex;
+  }
+}
+
+.svara-desktop-link {
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 0.45rem 0.85rem;
+  border-radius: 9999px;
+  transition: all var(--duration-fast) var(--ease-out);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid transparent;
+}
+
+.svara-desktop-link:hover {
+  color: var(--pure-white);
+  background: var(--surface-base);
+  border-color: var(--border-subtle);
+}
+
+.svara-desktop-link.active {
+  color: var(--pure-white);
+  background: var(--surface-elevated);
+  border-color: var(--border-strong);
+  font-weight: 600;
+}
+
+/* Mobile Bottom Navigation (Endel Minimal Bar) */
+.svara-mobile-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: rgba(5, 5, 5, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border-subtle);
+  padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 640px) {
+  .svara-mobile-nav {
+    display: none;
+  }
+}
+
+.svara-mobile-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+  max-width: 24rem;
+  margin: 0 auto;
+}
+
+.svara-mobile-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--text-muted);
+  transition: all 0.15s var(--ease-out);
+  padding: 0.35rem 0;
+}
+
+.svara-mobile-tab.active {
+  color: var(--pure-white);
+}
+
+.svara-mobile-tab.active .svara-tab-icon {
+  transform: scale(1.1);
+  color: var(--pure-white);
+}
+
+.svara-tab-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: transform 0.2s var(--ease-out);
+}
+
+.svara-tab-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-top: 0.25rem;
+}
+
+/* ==========================================================================
+   PAGE LAYOUT & TYPOGRAPHY
+   ========================================================================== */
+
+main {
+  width: min(100% - 2rem, 42rem);
+  margin: 1.5rem auto 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+h1 {
+  font-family: var(--font-sans);
+  font-size: clamp(1.85rem, 5vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--pure-white);
+  margin-bottom: 0.35rem;
+}
+
+h2 {
+  font-family: var(--font-sans);
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--pure-white);
+  margin-bottom: 0.75rem;
+}
+
+h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin: 0.75rem 0 0.4rem;
+}
+
+p {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin-bottom: 0.75rem;
+}
+
+/* Status alerts */
+p[role="status"] {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+
+p[role="alert"] {
+  background: var(--status-warning-bg);
+  border: 1px solid var(--status-warning-border);
+  color: var(--status-warning);
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+/* ==========================================================================
+   ENDEL CARDS & PANELS
+   ========================================================================== */
+
+section {
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 1.5rem;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+section:hover {
+  border-color: var(--border-strong);
+}
+
+.svara-hero-card {
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  padding: 1.75rem;
+  text-align: center;
+}
+
+/* APPOINTMENT BANNER — ARCHITECTURAL DARK SLATE */
+.appointment {
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 1.15rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  position: relative;
+}
+
+.appointment strong {
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--status-success);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-transform: uppercase;
+}
+
+.appointment strong::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-success);
+  box-shadow: 0 0 8px var(--status-success);
+}
+
+.appointment span {
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--pure-white);
+}
+
+/* ==========================================================================
+   PRIVATE REVIEW CANVAS — ENDEL CALM REVIEW
+   ========================================================================== */
+
+.review {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 22px;
+  padding: 1.5rem;
+  position: relative;
+}
+
+.review::before {
+  content: "CONFIDENTIAL DRAFT · NOT TRANSMITTED";
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  margin-bottom: 0.75rem;
+}
+
+.review details {
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.review summary {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.sentence {
+  font-size: 1.35rem;
+  line-height: 1.55;
+  font-weight: 600;
+  color: var(--pure-white);
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  padding: 1rem 1.25rem;
+  border-radius: 14px;
+  margin: 1rem 0;
+}
+
+/* ==========================================================================
+   TACTILE BUTTONS & CONTROLS
+   ========================================================================== */
+
+button, .button, input, select, textarea {
+  font: inherit;
+}
+
+button, .button {
+  min-height: 56px;
+  padding: 0.75rem 1.25rem;
+  border-radius: 16px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  text-decoration: none;
+  transition: all var(--duration-fast) var(--ease-out);
+  user-select: none;
+}
+
+button:hover, .button:hover {
+  background: var(--surface-highlight);
+  border-color: var(--border-strong);
+  color: var(--pure-white);
+  transform: translateY(-1px);
+}
+
+button:active, .button:active {
+  transform: translateY(1px);
+  background: #111111;
+}
+
+/* Primary Pure White Interaction (Highest Contrast) */
+.primary {
+  background: var(--pure-white) !important;
+  color: var(--text-inverse) !important;
+  border-color: var(--pure-white) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+}
+
+.primary:hover {
+  background: #EAEAEA !important;
+  box-shadow: 0 0 24px rgba(255, 255, 255, 0.35);
+  color: var(--text-inverse) !important;
+}
+
+button:disabled, .button:disabled {
+  opacity: 0.35 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* Switch Scanning & Keyboard Accessibility Focus */
+.scan, :focus-visible {
+  outline: 2px solid var(--pure-white) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Action grids */
+.actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+@media (min-width: 520px) {
+  .actions {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
+/* Forms & Inputs */
+form {
+  display: grid;
+  gap: 1rem;
+}
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 500;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+input, select, textarea {
+  min-height: 52px;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-base);
+  color: var(--text-primary);
+  border-radius: 14px;
+  font-size: 0.95rem;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--pure-white);
+  box-shadow: 0 0 0 1px var(--pure-white);
+}
+
+textarea {
+  min-height: 7rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+fieldset {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-base);
+  border-radius: 18px;
+  padding: 1.25rem;
+  margin: 1rem 0;
+}
+
+legend {
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  padding: 0 0.5rem;
+}
+
+/* ==========================================================================
+   THE SIGNATURE VOICE VISUAL — ENDEL GENERATIVE ACOUSTICS
+   ========================================================================== */
+
+.svara-visual-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 1rem 0 1.5rem;
+  width: 100%;
+}
+
+.svara-visual-stage {
+  position: relative;
+  width: min(85vw, 320px);
+  height: min(85vw, 320px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 50%;
+  transition: transform var(--duration-fast) var(--ease-out);
+  user-select: none;
+  outline: none;
+}
+
+.svara-visual-stage:hover {
+  transform: scale(1.02);
+}
+
+.svara-visual-stage:active {
+  transform: scale(0.98);
+}
+
+.svara-visual-canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: block;
+}
+
+.svara-visual-center {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.svara-visual-indicator {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-bottom: 0.45rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.svara-visual-indicator.idle {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.svara-visual-indicator.recording {
+  background: var(--pure-white);
+  animation: endelPulse 1.4s infinite ease-in-out;
+}
+
+.svara-visual-indicator.processing {
+  background: var(--status-warning);
+  animation: endelPulse 1s infinite ease-in-out;
+}
+
+.svara-visual-indicator.playing {
+  background: var(--status-success);
+  animation: endelPulse 1.2s infinite ease-in-out;
+}
+
+@keyframes endelPulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+.svara-visual-state {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--pure-white);
+}
+
+.svara-visual-sub {
+  font-size: 0.65rem;
+  color: var(--text-secondary);
+  margin-top: 0.15rem;
+  letter-spacing: 0.05em;
+}
+
+/* Silence Tolerance Cadence Guard */
+.svara-cadence-bar {
+  margin-top: 1.25rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.svara-cadence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.svara-cadence-indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pure-white);
+  opacity: 0.7;
+}
+
+.svara-cadence-reassurance {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   CONVERSATION HISTORY LIST
+   ========================================================================== */
+
+.history {
+  padding: 0;
+  list-style: none;
+  margin: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.history li {
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.history strong {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.history p {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--pure-white);
+  margin: 0;
+}
+
+.history small {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   TEST LAB & TECHNICAL DL LISTS
+   ========================================================================== */
+
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+dl div {
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+dt {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--pure-white);
+}
+
+audio {
+  width: 100%;
+  border-radius: 12px;
+  margin-top: 0.5rem;
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+/* ==========================================================================
+   REACT BITS INTERACTIVE SYSTEM (reactbits.dev / reactbitspro.dev)
+   SpotlightCard, Magnet, DecryptedText, CircularText, ShinyText, ClickSpark
+   ========================================================================== */
+
+@keyframes circularSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.circular-text-container {
+  transition: transform 300ms var(--ease-out);
+}
+
+.circular-text-container.hover-speedUp:hover {
+  animation-duration: 5s !important;
+}
+
+.circular-text-container.hover-pause:hover {
+  animation-play-state: paused !important;
+}
+
+@keyframes shinySweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.spotlight-card {
+  position: relative;
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  transition: border-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.spotlight-card:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.magnet-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.decrypted-text {
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+  transition: color var(--duration-fast);
+}
+
+.decrypted-text.animating {
+  color: var(--pure-white);
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
+}
+
+.shiny-text {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+

@@ -12,6 +12,14 @@ import { candidate, clarifyTime, Draft, reviewDecision, timeOf } from "./review"
 import { VoiceStudio } from "./VoiceStudio";
 import { renderVoice, voiceHeaders, voiceToken } from "./personal";
 import { useSwitch } from "./useSwitch";
+import { Navigation } from "./Navigation";
+import { VoiceVisual } from "./VoiceVisual";
+import { SpotlightCard } from "./SpotlightCard";
+import { Magnet } from "./Magnet";
+import { DecryptedText } from "./DecryptedText";
+import { CircularText } from "./CircularText";
+import { ShinyText } from "./ShinyText";
+import { ClickSpark } from "./ClickSpark";
 import "./style.css";
 
 const SAMPLE_SLOT = slot("2026-12-04", "17:00");
@@ -54,7 +62,7 @@ function useRoom(role: Role) {
       event => {
         if (!active) return;
         setState(previous => reduceRoom(previous, event));
-        if (event.type === "room.ended" || event.type === "room.snapshot" && event.ended) {
+        if (event.type === "room.ended" || (event.type === "room.snapshot" && event.ended)) {
           sessionStorage.removeItem(key);
         }
       },
@@ -128,32 +136,67 @@ function usePeerPlayback(room: RoomClient, role: Role, playback: Playback, setNo
 function HistoryList({ items, role, disabled, play }: {
   items: History[]; role: Role; disabled: boolean; play: (item: History) => Promise<void>;
 }) {
-  return <section aria-labelledby="exchange">
-    <h2 id="exchange">Exchange</h2>
-    {items.length === 0 && <p>No messages yet.</p>}
-    <ol className="history">{items.map(item => <li key={item.event.message_id}>
-      <strong>{item.event.sender === "patient" ? "Patient" : "Clinic"}</strong>
-      <p>{item.event.type === "desk.offer" ? displaySlot(item.event.appointment.slot) : item.event.decision.approved_text}</p>
-      {item.event.type === "patient.message" && item.event.decision.voice_render && <p>Personal AI voice</p>}
-      <small>{item.playback === "played" ? "Played" : item.playback === "failed" ? "Playback failed"
-        : item.delivered ? "Delivered" : "Waiting for receipt"}</small>
-      {item.event.sender !== role && <button type="button" data-scan disabled={disabled}
-        onClick={() => void play(item)}>Play {item.event.sender === "patient" ? "patient message" : "clinic offer"}</button>}
-    </li>)}</ol>
-  </section>;
+  return (
+    <section aria-labelledby="exchange" className="svara-history-section">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.5rem" }}>
+        <h2 id="exchange" style={{ margin: 0 }}>Exchange</h2>
+        <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)", letterSpacing: "0.1em" }}>
+          {items.length} {items.length === 1 ? "EVENT" : "EVENTS"}
+        </span>
+      </div>
+      {items.length === 0 && (
+        <p style={{ color: "var(--text-muted)", margin: "0.5rem 0", fontSize: "0.9rem" }}>
+          No messages yet. Speak or send an offer to begin.
+        </p>
+      )}
+      <ol className="history">
+        {items.map(item => (
+          <li key={item.event.message_id}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong>{item.event.sender === "patient" ? "Patient" : "Clinic"}</strong>
+              <small>{item.playback === "played" ? "Played" : item.playback === "failed" ? "Playback failed"
+                : item.delivered ? "Delivered" : "Waiting for receipt"}</small>
+            </div>
+            <p>{item.event.type === "desk.offer" ? displaySlot(item.event.appointment.slot) : item.event.decision.approved_text}</p>
+            {item.event.type === "patient.message" && item.event.decision.voice_render && (
+              <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-primary)", background: "var(--surface-highlight)", border: "1px solid var(--border-subtle)", padding: "0.2rem 0.5rem", borderRadius: "6px", width: "fit-content", fontWeight: 600 }}>
+                Personal AI voice
+              </span>
+            )}
+            {item.event.sender !== role && (
+              <button
+                type="button"
+                data-scan
+                disabled={disabled}
+                onClick={() => void play(item)}
+                style={{ alignSelf: "flex-start", marginTop: "0.25rem" }}
+              >
+                Play {item.event.sender === "patient" ? "patient message" : "clinic offer"}
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 function AppointmentStatus({ room }: { room: RoomClient }) {
   const appointment = room.state.appointment;
   if (!appointment) return null;
   const labels = {
-    open: "Offer open", declined: "Offer declined", countered: "Counteroffer sent",
-    accepted: "Patient accepted · clinic confirmation pending", confirmed: "Confirmed by clinic",
+    open: "Offer open",
+    declined: "Offer declined",
+    countered: "Counteroffer sent",
+    accepted: "Patient accepted · clinic confirmation pending",
+    confirmed: "Confirmed by clinic",
   };
-  return <div className="appointment" role="status">
-    <strong>{labels[appointment.status]}</strong>
-    <span>{displaySlot(appointment.slot)} · India time</span>
-  </div>;
+  return (
+    <SpotlightCard className="appointment" role="status" spotlightColor="rgba(255, 255, 255, 0.1)">
+      <strong>{labels[appointment.status]}</strong>
+      <span>{displaySlot(appointment.slot)} · India time</span>
+    </SpotlightCard>
+  );
 }
 
 function usePlayer(room: RoomClient) {
@@ -196,37 +239,92 @@ function Desk() {
     }
   }
 
-  return <>
-    <header><a href="/">SvaraBridge</a><span>CLINIC DESK</span></header>
-    <main>
-      <h1>Demo clinic desk</h1>
-      <p role="status">{pairing ? "Joining patient’s room…" : room.status}</p>
-      {notice && <p role="alert">{notice}</p>}
-      {!room.credentials && !pairing && <p>Open the private desk invite from the patient screen.</p>}
-      {room.credentials && !room.ready && !room.state.ended && <button onClick={room.reconnect}>Reconnect</button>}
-      <AppointmentStatus room={room} />
-      {room.credentials && <section>
-        <h2>Offer an appointment</h2>
-        <form onSubmit={event => {
-          event.preventDefault();
-          void send({ type: "desk.offer", slot: slot(date, time) });
-        }}>
-          <label>Date <input type="date" value={date} required onChange={event => setDate(event.target.value)} /></label>
-          <label>Time in India <input type="time" value={time} required onChange={event => setTime(event.target.value)} /></label>
-          <button className="primary" disabled={!room.ready || room.state.appointment?.status === "confirmed"}>Send offer</button>
-        </form>
-        {room.state.appointment?.status === "accepted" && <button disabled={!room.ready} onClick={() =>
-          void send({ type: "desk.confirm", offer_id: room.state.appointment!.offer_id })}>Confirm this appointment</button>}
-      </section>}
-      <HistoryList role="desk" items={room.state.history} disabled={!room.ready || playing} play={async item => {
-        setPlaying(true);
-        await play(item);
-        setPlaying(false);
-      }} />
-      {playing && <button onClick={() => playback.stop()}>Stop speech</button>}
-      {room.ready && <button onClick={() => void send({ type: "room.end" })}>End call</button>}
-    </main>
-  </>;
+  return (
+    <>
+      <Navigation activeRoute="/desk" />
+      <main>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
+          <div>
+            <h1><ShinyText speed={5}>Demo clinic desk</ShinyText></h1>
+            <p role="status">{pairing ? "Joining patient’s room…" : room.status}</p>
+          </div>
+          {room.ready && (
+            <span className="font-mono" style={{ fontSize: "0.72rem", background: "var(--surface-highlight)", color: "var(--pure-white)", padding: "0.35rem 0.75rem", borderRadius: "9999px", fontWeight: 700, border: "1px solid var(--border-subtle)" }}>
+              <DecryptedText text="DESK CONNECTED" speed={25} maxIterations={5} />
+            </span>
+          )}
+        </div>
+
+        {notice && <p role="alert">{notice}</p>}
+        {!room.credentials && !pairing && (
+          <section>
+            <h2>Pair with Patient</h2>
+            <p>Open the private desk invite link generated on the patient screen to connect.</p>
+          </section>
+        )}
+        {room.credentials && !room.ready && !room.state.ended && (
+          <div className="actions">
+            <button onClick={room.reconnect}>Reconnect</button>
+          </div>
+        )}
+        <AppointmentStatus room={room} />
+        {room.credentials && (
+          <SpotlightCard as="section" spotlightColor="rgba(255, 255, 255, 0.08)">
+            <h2>Offer an appointment</h2>
+            <form onSubmit={event => {
+              event.preventDefault();
+              void send({ type: "desk.offer", slot: slot(date, time) });
+            }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem" }}>
+                <label>
+                  Date
+                  <input type="date" value={date} required onChange={event => setDate(event.target.value)} />
+                </label>
+                <label>
+                  Time in India
+                  <input type="time" value={time} required onChange={event => setTime(event.target.value)} />
+                </label>
+              </div>
+              <div style={{ marginTop: "1rem" }}>
+                <Magnet>
+                  <button className="primary" disabled={!room.ready || room.state.appointment?.status === "confirmed"}>
+                    Send offer
+                  </button>
+                </Magnet>
+              </div>
+            </form>
+            {room.state.appointment?.status === "accepted" && (
+              <div style={{ marginTop: "1rem" }}>
+                <Magnet>
+                  <button
+                    className="primary"
+                    disabled={!room.ready}
+                    onClick={() => void send({ type: "desk.confirm", offer_id: room.state.appointment!.offer_id })}
+                  >
+                    Confirm this appointment
+                  </button>
+                </Magnet>
+              </div>
+            )}
+          </SpotlightCard>
+        )}
+        <HistoryList
+          role="desk"
+          items={room.state.history}
+          disabled={!room.ready || playing}
+          play={async item => {
+            setPlaying(true);
+            await play(item);
+            setPlaying(false);
+          }}
+        />
+        <div className="actions" style={{ marginTop: "1rem" }}>
+          {playing && <button onClick={() => playback.stop()}>Stop speech</button>}
+          {room.ready && <button onClick={() => void send({ type: "room.end" })}>End call</button>}
+        </div>
+      </main>
+    </>
+  );
 }
 
 function Patient() {
@@ -280,6 +378,7 @@ function Patient() {
       setPhase("idle");
     }
   }, [room.ready]);
+
   useEffect(() => {
     const pause = () => {
       if (!document.hidden) return;
@@ -492,147 +591,392 @@ function Patient() {
 
   if (calibrating) return <main><Calibration onApply={applyWait} onExit={() => setCalibrating(false)} /></main>;
 
-  return <>
-    <header><a href="/">SvaraBridge</a><span>PATIENT</span></header>
-    <main>
-      <h1>{room.credentials && !room.state.ended ? "Clinic call" : "Call my clinic"}</h1>
-      <p role="status">{room.status}{demo && " · Simulated clinic desk"}</p>
-      {notice && <p role="alert">{notice}</p>}
-      {(!room.credentials || room.state.ended) && <div className="actions">
-        <button data-scan className="primary" disabled={creating} onClick={() => void start(false)}>Call my clinic</button>
-        <button data-scan disabled={creating} onClick={() => void start(true)}>Try a sample call</button>
-      </div>}
-      {room.credentials && !room.ready && !room.state.ended && <div className="actions">
-        <button data-scan onClick={room.reconnect}>Reconnect</button>
-        <button data-scan disabled={creating} onClick={() => void start(false)}>Start a new call</button>
-      </div>}
-      {room.ready && !room.state.desk_connected && !demo && <section>
-        <h2>Invite the clinic</h2>
-        <p>This single-use invite expires in 10 minutes.</p>
-        <a className="button" href={invite.href} target="_blank" rel="noreferrer">Open clinic desk</a>
-        <button onClick={() => void navigator.clipboard?.writeText(invite.href)
-          .then(() => setNotice("Clinic invite copied.")).catch(error => setNotice(errorMessage(error)))}>Copy desk invite</button>
-      </section>}
-      <AppointmentStatus room={room} />
-      {room.ready && room.state.desk_connected && <section>
-        <h2>Your turn</h2>
-        <div className="actions">
-          {phase === "recording" ? <button className="primary" data-scan onClick={finishRecording}>Finish recording</button>
-            : <button className="primary" data-scan disabled={phase !== "idle"} onClick={() => void beginRecording()}>Start speaking</button>}
-          {phase === "idle" && <button data-scan onClick={() => {
-            setReadRevision(undefined);
-            setDraft(null);
-            const next = new AbortController();
-            work.current = next;
-            void recognise(next, api("/api/sample.wav", { signal: next.signal }).then(response => response.blob()), openOffer);
-          }}>Use sample recording</button>}
-          {phase !== "idle" && phase !== "sending" && <button data-scan onClick={() => {
-            stopWork(); setPhase("idle");
-          }}>Stop</button>}
+  return (
+    <>
+      <Navigation activeRoute="/patient" />
+      <main>
+        {/* Editorial Greeting Header */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "0.5rem 0 1rem" }}>
+          <div>
+            <p className="font-editorial" style={{ fontSize: "1.45rem", fontStyle: "italic", color: "var(--text-secondary)", margin: "0 0 0.25rem" }}>
+              Take your time.
+            </p>
+            <h1><ShinyText speed={5}>{room.credentials && !room.state.ended ? "Clinic call" : "Call my clinic"}</ShinyText></h1>
+            <p role="status">{room.status}{demo && " · Simulated clinic desk"}</p>
+          </div>
+          <div className="desktop-only" style={{ opacity: 0.85 }}>
+            <CircularText text=" • SVARA BRIDGE • CALM VOICE RELAY • " radius={38} spinDuration={24} onHover="speedUp" />
+          </div>
         </div>
-        <p role="status">{phase === "recording" ? "Listening. Take your time."
-          : phase === "processing" ? "Recognising locally…" : phase === "starting" ? "Opening microphone…" : ""}</p>
-        {current?.status === "open" && <div className="actions">
-          <button data-scan disabled={phase !== "idle"} onClick={() => prepareOfferDecision("decline")}>Decline offer</button>
-          <button data-scan disabled={phase !== "idle"} onClick={() => prepareOfferDecision("accept")}>Accept for review</button>
-          <button data-scan disabled={phase !== "idle"} onClick={() => {
-            setDraft({ ...candidate("", current), intent: "counter" });
-            setReadRevision(undefined);
-          }}>Request another time</button>
-        </div>}
-        <button data-scan disabled={phase !== "idle"} onClick={() => {setDraft(candidate("")); setReadRevision(undefined);}}>Write a message</button>
-        <button data-scan disabled={phase !== "idle"} onClick={() => {
-          setDraft(candidate("कृपया समय दोबारा बताइए।")); setReadRevision(undefined);
-        }}>Saved phrase · repeat the offer</button>
-        {demo && <button disabled={phase !== "idle"} onClick={() => {
-          setDraft(candidate(SAMPLE_TEXT, openOffer));
-          setReadRevision(undefined);
-        }}>Use example transcript (no recognition)</button>}
-      </section>}
-      {draft && <section className="review" aria-labelledby="private-review">
-        <h2 id="private-review">Private review</h2>
-        {stale && <p role="alert">The clinic changed the offer. Review the latest offer before replying.</p>}
-        {draft.raw && <details><summary>Original transcript</summary><p lang="hi">{draft.raw}</p></details>}
-        {draft.raw && draft.intent !== "message" && <button data-scan disabled={phase !== "idle"}
-          onClick={() => revise({ intent: "message", text: draft.raw })}>Use my original words</button>}
-        {draft.intent === "message" && draft.offerId && <p>To change the appointment, choose an offer action.</p>}
-        {draft.intent === "message" && [...draft.text.trim()].length > 600 && <p role="alert">Shorten the message to 600 characters to send it.</p>}
-        {draft.intent === "message" && <label>Message
-          <textarea value={draft.text} maxLength={600} disabled={phase !== "idle"}
-            onChange={event => revise({ text: event.target.value })} /></label>}
-        {draft.intent === "counter" && <div>
-          {!draft.time && (draft.hour || draft.hours.length > 1) && <button data-scan disabled={phase !== "idle" || !!stale}
-            onClick={() => void beginRecording(draft)}>Speak the missing time detail</button>}
-          {draft.hours.length > 1 && !draft.hour && <fieldset>
-            <legend>Which hour did you mean?</legend>
-            <div className="actions">{draft.hours.map(hour => <button key={hour} data-scan disabled={phase !== "idle"}
-              onClick={() => revise({ hour, time: timeOf(hour, draft.period) })}>{hour} o’clock</button>)}
-              <button data-scan disabled={phase !== "idle"} onClick={() => revise({ hours: [], hour: null, time: "" })}>
-                Neither · choose a time
-              </button></div>
-          </fieldset>}
-          {draft.hour && !draft.period && <fieldset>
-            <legend>Did you mean {draft.hour} in the morning or later in the day?</legend>
-            <div className="actions">{(["am", "pm"] as const).map(period => <button key={period} data-scan
-              disabled={phase !== "idle"} onClick={() => revise({
-                period, time: timeOf(draft.hour!, period),
-              })}>{period === "am" ? "Morning" : "Afternoon or evening"}</button>)}
-              <button data-scan disabled={phase !== "idle"} onClick={() => revise({ hours: [], hour: null, time: "" })}>
-                Neither · choose a time
-              </button></div>
-          </fieldset>}
-          <label>Requested date <input type="date" value={draft.date} disabled={phase !== "idle"}
-            onChange={event => revise({ date: event.target.value })} /></label>
-          <label>Requested time in India <input type="time" value={draft.time} disabled={phase !== "idle"}
-            onChange={event => revise({ time: event.target.value, hours: [], hour: null, period: "" })} /></label>
-        </div>}
-        {approved && !stale && <p className="sentence" lang="hi">{approved}</p>}
-        {draft.intent === "counter" && requested && <p>{displaySlot(requested)} · India time</p>}
-        <div className="actions">
-          <button data-scan disabled={!reviewable} onClick={() => void readBack()}>Read back privately</button>
-          <button data-scan disabled={!reviewable || personal} onClick={() => setReadRevision(draft.eventId)}>I reviewed the caption</button>
-          <button className="primary" data-scan disabled={!reviewable || readRevision !== draft.eventId}
-            onClick={() => void sendDraft()}>Approve and send</button>
-          <button data-scan disabled={phase === "sending"} onClick={() => {
-            stopWork(); setPhase("idle"); setDraft(null); setReadRevision(undefined);
-          }}>Cancel draft</button>
-        </div>
-      </section>}
-      <HistoryList role="patient" items={room.state.history} disabled={!room.ready || phase !== "idle"} play={async item => {
-        setPhase("playing");
-        await playDesk(item);
-        setPhase("idle");
-      }} />
-      <section>
-        <h2>Access preferences</h2>
-        {voiceToken() && <button data-scan disabled={phase !== "idle"} aria-pressed={personal} onClick={() => {
-          setPersonal(!personal); setReadRevision(undefined);
-        }}>{personal ? "Use standard clinic voice" : "Use my personal voice"}</button>}
-        {(!room.credentials || room.state.ended) && <p><a className="button" href="/voice">My voice · conversations and messages</a></p>}
-        <label>Pause before finishing a recording <select value={waitMs} disabled={phase !== "idle"}
-          onChange={event => applyWait(Number(event.target.value))}>
-          {![0, 2500, 3000, 4000].includes(waitMs) && <option value={waitMs}>{seconds(waitMs)}</option>}
-          <option value={2500}>2.5 seconds</option><option value={3000}>3 seconds</option>
-          <option value={4000}>4 seconds</option><option value={0}>Manual finish</option>
-        </select></label>
-        {(!room.credentials || room.state.ended) && <button data-scan disabled={creating}
-          onClick={() => setCalibrating(true)}>Find my pause time</button>}
-        {waitMs !== DEFAULT_WAIT && <button data-scan disabled={phase !== "idle"} onClick={() => applyWait(DEFAULT_WAIT)}>
-          Reset pause preference
-        </button>}
-        <h3>Switch access</h3>
-        <button data-scan aria-pressed={scan} onClick={() => setScan(!scan)}>{scan ? "Pause scanning" : "Start scanning"}</button>
-        <label>Scan speed <select value={speed} onChange={event => setSpeed(Number(event.target.value))}>
-          <option value={1400}>Fast</option><option value={2000}>Medium</option><option value={3000}>Slow</option>
-        </select></label>
-        <p>Press Space when the action you want is outlined.</p>
-      </section>
-      {room.ready && <button data-scan onClick={() => {
-        stopWork(); setPhase("idle"); setDraft(null); setReadRevision(undefined);
-        void room.relay.current?.send({ type: "room.end" }).catch(() => {});
-      }}>End call</button>}
-    </main>
-  </>;
+
+        {notice && <p role="alert">{notice}</p>}
+
+        {/* Call Initiation Deck */}
+        {(!room.credentials || room.state.ended) && (
+          <SpotlightCard as="section" className="svara-hero-card" spotlightColor="rgba(255, 255, 255, 0.08)">
+            <h2>Whenever you're ready, I'm listening.</h2>
+            <p style={{ color: "var(--text-muted)", marginBottom: "1.25rem" }}>
+              Start an appointment negotiation or test the exchange independently with our simulated desk.
+            </p>
+            <div className="actions">
+              <Magnet>
+                <button data-scan className="primary" disabled={creating} onClick={() => void start(false)}>
+                  Call my clinic
+                </button>
+              </Magnet>
+              <Magnet>
+                <button data-scan disabled={creating} onClick={() => void start(true)}>
+                  Try a sample call
+                </button>
+              </Magnet>
+            </div>
+          </SpotlightCard>
+        )}
+
+        {room.credentials && !room.ready && !room.state.ended && (
+          <div className="actions">
+            <button data-scan onClick={room.reconnect}>Reconnect</button>
+            <button data-scan disabled={creating} onClick={() => void start(false)}>Start a new call</button>
+          </div>
+        )}
+
+        {/* Clinic Invite Bar */}
+        {room.ready && !room.state.desk_connected && !demo && (
+          <section>
+            <h2>Invite the clinic</h2>
+            <p>This single-use invite expires in 10 minutes. Share it with your clinic or open it on a separate laptop.</p>
+            <div className="actions">
+              <a className="button primary" href={invite.href} target="_blank" rel="noreferrer">Open clinic desk</a>
+              <button data-scan onClick={() => void navigator.clipboard?.writeText(invite.href)
+                .then(() => setNotice("Clinic invite copied.")).catch(error => setNotice(errorMessage(error)))}>
+                Copy desk invite
+              </button>
+            </div>
+          </section>
+        )}
+
+        <AppointmentStatus room={room} />
+
+        {/* Live Audio Interaction Section with Endel VoiceVisual */}
+        {room.ready && room.state.desk_connected && (
+          <section style={{ textAlign: "center", background: "transparent", border: "none", padding: "0" }}>
+            <h2>Your turn</h2>
+            
+            {/* The Signature Endel-Inspired VoiceVisual Component */}
+            <VoiceVisual
+              active={phase === "recording"}
+              recorder={recorder.current}
+              phase={phase}
+              waitMs={waitMs}
+              onToggleRecord={phase === "recording" ? finishRecording : () => void beginRecording()}
+              disabled={phase !== "idle" && phase !== "recording"}
+            />
+
+            <div className="actions" style={{ maxWidth: "26rem", margin: "1rem auto" }}>
+              {phase === "recording" ? (
+                <Magnet>
+                  <button className="primary" data-scan onClick={finishRecording}>Finish recording</button>
+                </Magnet>
+              ) : (
+                <Magnet>
+                  <button className="primary" data-scan disabled={phase !== "idle"} onClick={() => void beginRecording()}>
+                    Start speaking
+                  </button>
+                </Magnet>
+              )}
+              {phase === "idle" && (
+                <button data-scan onClick={() => {
+                  setReadRevision(undefined);
+                  setDraft(null);
+                  const next = new AbortController();
+                  work.current = next;
+                  void recognise(next, api("/api/sample.wav", { signal: next.signal }).then(response => response.blob()), openOffer);
+                }}>
+                  Use sample recording
+                </button>
+              )}
+              {phase !== "idle" && phase !== "sending" && (
+                <button data-scan onClick={() => { stopWork(); setPhase("idle"); }}>Stop</button>
+              )}
+            </div>
+
+            <p role="status">
+              {phase === "recording" ? "Listening. Take your time."
+                : phase === "processing" ? "Recognising locally…"
+                : phase === "starting" ? "Opening microphone…"
+                : ""}
+            </p>
+
+            {current?.status === "open" && (
+              <div style={{ marginTop: "1rem", borderTop: "1px solid var(--border-subtle)", paddingTop: "1rem" }}>
+                <p style={{ fontWeight: 500, fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "0.5rem" }}>
+                  Clinic offered {displaySlot(current.slot)}:
+                </p>
+                <div className="actions">
+                  <button data-scan disabled={phase !== "idle"} onClick={() => prepareOfferDecision("decline")}>
+                    Decline offer
+                  </button>
+                  <button data-scan disabled={phase !== "idle"} onClick={() => prepareOfferDecision("accept")}>
+                    Accept for review
+                  </button>
+                  <button data-scan disabled={phase !== "idle"} onClick={() => {
+                    setDraft({ ...candidate("", current), intent: "counter" });
+                    setReadRevision(undefined);
+                  }}>
+                    Request another time
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="actions" style={{ marginTop: "0.5rem" }}>
+              <button data-scan disabled={phase !== "idle"} onClick={() => { setDraft(candidate("")); setReadRevision(undefined); }}>
+                Write a message
+              </button>
+              <button data-scan disabled={phase !== "idle"} onClick={() => {
+                setDraft(candidate("कृपया समय दोबारा बताइए।")); setReadRevision(undefined);
+              }}>
+                Saved phrase · repeat the offer
+              </button>
+              {demo && (
+                <button disabled={phase !== "idle"} onClick={() => {
+                  setDraft(candidate(SAMPLE_TEXT, openOffer));
+                  setReadRevision(undefined);
+                }}>
+                  Use example transcript (no recognition)
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Private Review Section */}
+        {draft && (
+          <SpotlightCard as="section" className="review" aria-labelledby="private-review" spotlightColor="rgba(255, 255, 255, 0.08)">
+            <h2 id="private-review">Private review</h2>
+            {stale && <p role="alert">The clinic changed the offer. Review the latest offer before replying.</p>}
+            
+            {draft.raw && (
+              <details>
+                <summary>Original transcript</summary>
+                <p lang="hi">{draft.raw}</p>
+              </details>
+            )}
+
+            {draft.raw && draft.intent !== "message" && (
+              <button data-scan disabled={phase !== "idle"} onClick={() => revise({ intent: "message", text: draft.raw })}>
+                Use my original words
+              </button>
+            )}
+
+            {draft.intent === "message" && draft.offerId && (
+              <p style={{ color: "var(--status-warning)", fontWeight: 500 }}>To change the appointment, choose an offer action.</p>
+            )}
+
+            {draft.intent === "message" && [...draft.text.trim()].length > 600 && (
+              <p role="alert">Shorten the message to 600 characters to send it.</p>
+            )}
+
+            {draft.intent === "message" && (
+              <label>
+                Message
+                <textarea
+                  value={draft.text}
+                  maxLength={600}
+                  disabled={phase !== "idle"}
+                  onChange={event => revise({ text: event.target.value })}
+                />
+              </label>
+            )}
+
+            {draft.intent === "counter" && (
+              <div style={{ display: "grid", gap: "1rem" }}>
+                {!draft.time && (draft.hour || draft.hours.length > 1) && (
+                  <button data-scan disabled={phase !== "idle" || !!stale} onClick={() => void beginRecording(draft)}>
+                    Speak the missing time detail
+                  </button>
+                )}
+
+                {draft.hours.length > 1 && !draft.hour && (
+                  <fieldset>
+                    <legend>Which hour did you mean?</legend>
+                    <div className="actions">
+                      {draft.hours.map(hour => (
+                        <button key={hour} data-scan disabled={phase !== "idle"} onClick={() => revise({ hour, time: timeOf(hour, draft.period) })}>
+                          {hour} o’clock
+                        </button>
+                      ))}
+                      <button data-scan disabled={phase !== "idle"} onClick={() => revise({ hours: [], hour: null, time: "" })}>
+                        Neither · choose a time
+                      </button>
+                    </div>
+                  </fieldset>
+                )}
+
+                {draft.hour && !draft.period && (
+                  <fieldset>
+                    <legend>Did you mean {draft.hour} in the morning or later in the day?</legend>
+                    <div className="actions">
+                      {(["am", "pm"] as const).map(period => (
+                        <button key={period} data-scan disabled={phase !== "idle"} onClick={() => revise({ period, time: timeOf(draft.hour!, period) })}>
+                          {period === "am" ? "Morning" : "Afternoon or evening"}
+                        </button>
+                      ))}
+                      <button data-scan disabled={phase !== "idle"} onClick={() => revise({ hours: [], hour: null, time: "" })}>
+                        Neither · choose a time
+                      </button>
+                    </div>
+                  </fieldset>
+                )}
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem" }}>
+                  <label>
+                    Requested date
+                    <input type="date" value={draft.date} disabled={phase !== "idle"} onChange={event => revise({ date: event.target.value })} />
+                  </label>
+                  <label>
+                    Requested time in India
+                    <input
+                      type="time"
+                      value={draft.time}
+                      disabled={phase !== "idle"}
+                      onChange={event => revise({ time: event.target.value, hours: [], hour: null, period: "" })}
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {approved && !stale && <p className="sentence" lang="hi">{approved}</p>}
+            {draft.intent === "counter" && requested && <p style={{ fontWeight: 600 }}>{displaySlot(requested)} · India time</p>}
+
+            <div className="actions" style={{ marginTop: "1rem" }}>
+              <button data-scan disabled={!reviewable} onClick={() => void readBack()}>
+                Read back privately
+              </button>
+              <button data-scan disabled={!reviewable || personal} onClick={() => setReadRevision(draft.eventId)}>
+                I reviewed the caption
+              </button>
+              <Magnet>
+                <button
+                  className="primary"
+                  data-scan
+                  disabled={!reviewable || readRevision !== draft.eventId}
+                  onClick={() => void sendDraft()}
+                >
+                  Approve and send
+                </button>
+              </Magnet>
+              <button
+                data-scan
+                disabled={phase === "sending"}
+                onClick={() => {
+                  stopWork(); setPhase("idle"); setDraft(null); setReadRevision(undefined);
+                }}
+              >
+                Cancel draft
+              </button>
+            </div>
+          </SpotlightCard>
+        )}
+
+        {/* Conversation Exchange History */}
+        <HistoryList
+          role="patient"
+          items={room.state.history}
+          disabled={!room.ready || phase !== "idle"}
+          play={async item => {
+            setPhase("playing");
+            await playDesk(item);
+            setPhase("idle");
+          }}
+        />
+
+        {/* Access Preferences & Calibration */}
+        <section>
+          <h2>Access preferences</h2>
+          <div style={{ display: "grid", gap: "1rem" }}>
+            {voiceToken() && (
+              <button
+                data-scan
+                disabled={phase !== "idle"}
+                aria-pressed={personal}
+                onClick={() => {
+                  setPersonal(!personal);
+                  setReadRevision(undefined);
+                }}
+              >
+                {personal ? "Use standard clinic voice" : "Use my personal voice"}
+              </button>
+            )}
+
+            {(!room.credentials || room.state.ended) && (
+              <p style={{ margin: 0 }}>
+                <a className="button" href="/voice">My voice · conversations and messages</a>
+              </p>
+            )}
+
+            <label>
+              Pause before finishing a recording
+              <select value={waitMs} disabled={phase !== "idle"} onChange={event => applyWait(Number(event.target.value))}>
+                {![0, 2500, 3000, 4000].includes(waitMs) && <option value={waitMs}>{seconds(waitMs)}</option>}
+                <option value={2500}>2.5 seconds</option>
+                <option value={3000}>3 seconds</option>
+                <option value={4000}>4 seconds</option>
+                <option value={0}>Manual finish</option>
+              </select>
+            </label>
+
+            {(!room.credentials || room.state.ended) && (
+              <button data-scan disabled={creating} onClick={() => setCalibrating(true)}>
+                Find my pause time
+              </button>
+            )}
+
+            {waitMs !== DEFAULT_WAIT && (
+              <button data-scan disabled={phase !== "idle"} onClick={() => applyWait(DEFAULT_WAIT)}>
+                Reset pause preference
+              </button>
+            )}
+
+            <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "1rem", marginTop: "0.5rem" }}>
+              <h3 style={{ margin: "0 0 0.5rem" }}>Switch access</h3>
+              <div className="actions">
+                <button data-scan aria-pressed={scan} onClick={() => setScan(!scan)}>
+                  {scan ? "Pause scanning" : "Start scanning"}
+                </button>
+                <label>
+                  Scan speed
+                  <select value={speed} onChange={event => setSpeed(Number(event.target.value))}>
+                    <option value={1400}>Fast</option>
+                    <option value={2000}>Medium</option>
+                    <option value={3000}>Slow</option>
+                  </select>
+                </label>
+              </div>
+              <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: "0.5rem 0 0" }}>
+                Press Space when the action you want is outlined.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {room.ready && (
+          <div style={{ marginTop: "1rem" }}>
+            <button
+              data-scan
+              onClick={() => {
+                stopWork(); setPhase("idle"); setDraft(null); setReadRevision(undefined);
+                void room.relay.current?.send({ type: "room.end" }).catch(() => {});
+              }}
+            >
+              End call
+            </button>
+          </div>
+        )}
+      </main>
+    </>
+  );
 }
 
 function Lab() {
@@ -641,33 +985,53 @@ function Lab() {
   const refresh = () => void api("/api/health").then(response => response.json()).then(setHealth)
     .catch(error => setNotice(errorMessage(error)));
   useEffect(refresh, []);
-  return <>
-    <header><a href="/">SvaraBridge</a><span>TEST LAB</span></header>
-    <main>
-      <h1>Test the exchange</h1>
-      <p>Use separate browser profiles or devices for a human exchange. Start on the patient screen to get a single-use clinic invite.</p>
-      <div className="actions"><a className="button primary" href="/patient">Patient screen</a><a className="button" href="/desk">Clinic desk</a></div>
-      <section>
-        <h2>Speech services</h2>
-        {notice && <p role="alert">{notice}</p>}
-        <dl>{Object.entries(health).map(([name, state]) => <div key={name}><dt>{name}</dt><dd>{state}</dd></div>)}</dl>
-        <button onClick={refresh}>Refresh status</button>
-      </section>
-      <Comparison asrReady={health.asr === "ready"} />
-      <section>
-        <h2>Sample recording</h2>
-        <p>Synthetic Hindi fixture. Clinic dates refer to the week beginning {REFERENCE_MONDAY}.</p>
-        {health.sample === "ready" && <audio controls src="/api/sample.wav" />}
-      </section>
-    </main>
-  </>;
+  return (
+    <>
+      <Navigation activeRoute="/lab" />
+      <main>
+        <h1>Test the exchange</h1>
+        <p>Use separate browser profiles or devices for a human exchange. Start on the patient screen to get a single-use clinic invite.</p>
+        <div className="actions">
+          <a className="button primary" href="/patient">Patient screen</a>
+          <a className="button" href="/desk">Clinic desk</a>
+        </div>
+        <SpotlightCard as="section" spotlightColor="rgba(255, 255, 255, 0.08)">
+          <h2>Speech services</h2>
+          {notice && <p role="alert">{notice}</p>}
+          <dl>
+            {Object.entries(health).map(([name, state]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{state}</dd>
+              </div>
+            ))}
+          </dl>
+          <Magnet>
+            <button onClick={refresh}>Refresh status</button>
+          </Magnet>
+        </SpotlightCard>
+        <Comparison asrReady={health.asr === "ready"} />
+        <section>
+          <h2>Sample recording</h2>
+          <p>Synthetic Hindi fixture. Clinic dates refer to the week beginning {REFERENCE_MONDAY}.</p>
+          {health.sample === "ready" && <audio controls src="/api/sample.wav" />}
+        </section>
+      </main>
+    </>
+  );
 }
 
 function App() {
-  if (location.pathname === "/voice") return <VoiceStudio />;
-  if (location.pathname === "/desk") return <Desk />;
-  if (location.pathname === "/lab") return <Lab />;
-  return <><nav aria-label="Testing"><a href="/lab">Test lab</a></nav><Patient /></>;
+  let content = <Patient />;
+  if (location.pathname === "/voice") content = <VoiceStudio />;
+  else if (location.pathname === "/desk") content = <Desk />;
+  else if (location.pathname === "/lab") content = <Lab />;
+
+  return (
+    <ClickSpark sparkColor="rgba(255, 255, 255, 0.75)" sparkCount={8} duration={400}>
+      {content}
+    </ClickSpark>
+  );
 }
 
 createRoot(document.getElementById("root")!).render(<App />);

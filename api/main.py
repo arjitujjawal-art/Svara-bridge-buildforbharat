@@ -246,7 +246,7 @@ def create_app() -> FastAPI:
                 await socket.close(code=1008)
             except (RuntimeError, WebSocketDisconnect):
                 pass
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, asyncio.CancelledError):
             pass
         finally:
             if room is not None and owns_connection:
