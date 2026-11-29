@@ -126,6 +126,7 @@ The longer-term PRD pilot proposes 30 consenting patients across two rehabilitat
   - `python tests/browser_voice.py`: 100% passed in Chromium (voice enrollment, Chatterbox CPU neural synthesis, preview, byte-for-byte WAV delivery to desk, English export, profile revocation).
   - `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/phrases` & `/profile`: Both return HTTP 200 OK.
 - **Where to resume.**
+  - Pushed all commits and tags to remote origin (`https://github.com/jayvee2010/svara-bridge.git`). The upstream fork remains connected (`https://github.com/arjitujjawal-art/Svara-bridge-buildforbharat`).
   - Visit `http://localhost:8080/phrases` to explore the Saved Phrases Library and test Web Speech API audio playback.
   - Visit `http://localhost:8080/profile` to test personal vocabulary additions and pause cadence settings.
   - Test the full call workflow at `http://localhost:8080/patient` with the embedded `Browse saved phrases` modal and guided tour.
