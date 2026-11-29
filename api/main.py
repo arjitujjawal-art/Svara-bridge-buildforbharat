@@ -258,8 +258,10 @@ def create_app() -> FastAPI:
 
     @app.get("/")
     @app.get("/patient")
-    @app.get("/desk")
+    @app.get("/phrases")
     @app.get("/voice")
+    @app.get("/profile")
+    @app.get("/desk")
     @app.get("/lab")
     async def front_end():
         if not (DIST / "index.html").is_file():

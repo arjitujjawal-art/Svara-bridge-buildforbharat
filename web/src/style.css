@@ -211,9 +211,9 @@ body {
 
 .svara-mobile-bar {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.25rem;
-  max-width: 24rem;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.15rem;
+  max-width: 34rem;
   margin: 0 auto;
 }
 

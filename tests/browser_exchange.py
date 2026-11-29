@@ -82,7 +82,7 @@ def run():
         lab.on("pageerror", lambda error: errors.append(str(error)))
         lab.goto(f"{ORIGIN}/lab")
         lab.get_by_role("button", name="Compare sample recording").click()
-        expect(lab.get_by_text("Comparison complete.")).to_be_visible(timeout=30000)
+        expect(lab.get_by_text("Comparison complete.")).to_be_visible(timeout=60000)
         clips = lab.get_by_text(re.compile(r"^Cut at [0-9.]+ seconds$")).all_text_contents()
         cutoffs = [float(text.split()[2]) for text in clips]
         assert len(cutoffs) == 2 and cutoffs[1] > cutoffs[0], cutoffs

@@ -20,6 +20,9 @@ import { DecryptedText } from "./DecryptedText";
 import { CircularText } from "./CircularText";
 import { ShinyText } from "./ShinyText";
 import { ClickSpark } from "./ClickSpark";
+import { PhraseLibrary } from "./PhraseLibrary";
+import { ProfileView } from "./ProfileView";
+import { OnboardingModal } from "./OnboardingModal";
 import "./style.css";
 
 const SAMPLE_SLOT = slot("2026-12-04", "17:00");
@@ -347,6 +350,8 @@ function Patient() {
   const [speed, setSpeed] = useState(2000);
   const [waitMs, setWaitMs] = useState(readTiming);
   const [calibrating, setCalibrating] = useState(false);
+  const [showPhrases, setShowPhrases] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   function applyWait(wait: number) {
     setWaitMs(wait);
@@ -598,9 +603,26 @@ function Patient() {
         {/* Editorial Greeting Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "0.5rem 0 1rem" }}>
           <div>
-            <p className="font-editorial" style={{ fontSize: "1.45rem", fontStyle: "italic", color: "var(--text-secondary)", margin: "0 0 0.25rem" }}>
-              Take your time.
-            </p>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <p className="font-editorial" style={{ fontSize: "1.45rem", fontStyle: "italic", color: "var(--text-secondary)", margin: "0 0 0.25rem" }}>
+                Take your time.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowOnboarding(true)}
+                style={{
+                  background: "transparent",
+                  border: "1px solid var(--border-subtle)",
+                  color: "var(--text-secondary)",
+                  fontSize: "0.72rem",
+                  padding: "0.2rem 0.55rem",
+                  borderRadius: "20px",
+                  cursor: "pointer",
+                }}
+              >
+                ✧ Guided Tour
+              </button>
+            </div>
             <h1><ShinyText speed={5}>{room.credentials && !room.state.ended ? "Clinic call" : "Call my clinic"}</ShinyText></h1>
             <p role="status">{room.status}{demo && " · Simulated clinic desk"}</p>
           </div>
@@ -732,6 +754,9 @@ function Patient() {
             <div className="actions" style={{ marginTop: "0.5rem" }}>
               <button data-scan disabled={phase !== "idle"} onClick={() => { setDraft(candidate("")); setReadRevision(undefined); }}>
                 Write a message
+              </button>
+              <button data-scan disabled={phase !== "idle"} onClick={() => setShowPhrases(true)}>
+                Browse saved phrases
               </button>
               <button data-scan disabled={phase !== "idle"} onClick={() => {
                 setDraft(candidate("कृपया समय दोबारा बताइए।")); setReadRevision(undefined);
@@ -975,6 +1000,84 @@ function Patient() {
           </div>
         )}
       </main>
+
+      {/* Embedded Quick Phrase Library Modal */}
+      {showPhrases && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(5, 5, 5, 0.88)",
+            backdropFilter: "blur(12px)",
+            WebkitBackdropFilter: "blur(12px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9990,
+            padding: "1rem",
+            overflowY: "auto",
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Saved Phrases"
+        >
+          <div
+            style={{
+              maxWidth: "40rem",
+              width: "100%",
+              maxHeight: "88vh",
+              overflowY: "auto",
+              position: "relative",
+              background: "var(--surface-base)",
+              border: "1px solid var(--border-strong)",
+              borderRadius: "24px",
+              padding: "1.5rem",
+              boxShadow: "0 24px 64px rgba(0, 0, 0, 0.8)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.5rem" }}>
+              <button
+                type="button"
+                onClick={() => setShowPhrases(false)}
+                style={{
+                  background: "var(--surface-highlight)",
+                  border: "1px solid var(--border-subtle)",
+                  color: "var(--text-primary)",
+                  borderRadius: "50%",
+                  width: "32px",
+                  height: "32px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "0.85rem",
+                  cursor: "pointer",
+                }}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+            <PhraseLibrary
+              standalone={false}
+              onSelectPhrase={(text) => {
+                setDraft(candidate(text));
+                setReadRevision(undefined);
+                setShowPhrases(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Guided Onboarding Modal */}
+      <OnboardingModal
+        isOpen={showOnboarding}
+        onClose={() => setShowOnboarding(false)}
+        onStartCalibration={() => {
+          setShowOnboarding(false);
+          setCalibrating(true);
+        }}
+      />
     </>
   );
 }
@@ -1024,6 +1127,8 @@ function Lab() {
 function App() {
   let content = <Patient />;
   if (location.pathname === "/voice") content = <VoiceStudio />;
+  else if (location.pathname === "/phrases") content = <PhraseLibrary />;
+  else if (location.pathname === "/profile") content = <ProfileView />;
   else if (location.pathname === "/desk") content = <Desk />;
   else if (location.pathname === "/lab") content = <Lab />;
 

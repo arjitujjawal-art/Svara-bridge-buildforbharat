@@ -3,10 +3,12 @@ import { ShinyText } from "./ShinyText";
 
 export function Navigation({ activeRoute }: { activeRoute: string }) {
   const routes = [
-    { path: "/patient", label: "Communicate", icon: "◎" },
-    { path: "/voice", label: "My Voice", icon: "◌" },
-    { path: "/desk", label: "Clinic Desk", icon: "▢" },
-    { path: "/lab", label: "Test Lab", icon: "◇" },
+    { path: "/patient", label: "Communicate", mobileLabel: "Call", icon: "◎" },
+    { path: "/phrases", label: "Saved Phrases", mobileLabel: "Phrases", icon: "▤" },
+    { path: "/voice", label: "My Voice", mobileLabel: "Voice", icon: "◌" },
+    { path: "/profile", label: "Profile", mobileLabel: "Profile", icon: "◈" },
+    { path: "/desk", label: "Clinic Desk", mobileLabel: "Desk", icon: "▢" },
+    { path: "/lab", label: "Test Lab", mobileLabel: "Lab", icon: "◇" },
   ];
 
   return (
@@ -61,7 +63,7 @@ export function Navigation({ activeRoute }: { activeRoute: string }) {
                 aria-current={isActive ? "page" : undefined}
               >
                 <span className="svara-tab-icon">{item.icon}</span>
-                <span className="svara-tab-label">{item.label}</span>
+                <span className="svara-tab-label">{item.mobileLabel}</span>
               </a>
             );
           })}

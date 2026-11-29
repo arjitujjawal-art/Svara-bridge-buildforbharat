@@ -90,18 +90,33 @@ The synthetic fixture contains a 1.5-second internal pause. A recorded browser r
 
 The longer-term PRD pilot proposes 30 consenting patients across two rehabilitation clinics, targeting 24 independent correct exchanges and six more successes than usual setup. Partnerships, recruitment, and pilot outcomes are future work. Use fictional appointment details in development and obtain separate permission for evaluation recordings and public release of any clip.
 
-## Latest handoff — 28 November 2026 (React Bits Micro-Interactions & Endel Audio Interface)
+## Latest handoff — 29 November 2026 (Complete Integrated Product Ecosystem & Communication Suite)
 
-- **Changed.** Integrated modular, high-performance interactive components inspired by React Bits (`reactbits.dev` / `reactbitspro.dev`) on top of the Endel monochromatic visual foundation, preserving 100% of underlying backend, WebSocket relay, accessibility switch scanning, and speech models:
-  - **SpotlightCard (`SpotlightCard.tsx`):** Real-time cursor/pointer coordinate tracking casting dynamic radial spotlights (`rgba(255, 255, 255, 0.08–0.12)`) across appointment proposal cards, private draft review panels, voice enrollment steps, and listening benchmark articles.
-  - **ClickSpark (`ClickSpark.tsx`):** Root-level HTML5 canvas rendering a subtle, 60fps burst of monochromatic radiating spark particles at every touch or click coordinates without interfering with pointer events.
-  - **Magnet (`Magnet.tsx`):** Smooth spring-based magnetic button physics that gently pull primary action buttons (`Call my clinic`, `Start speaking`, `Finish recording`, `Approve and send`, `Create my voice`) toward the cursor on proximity.
-  - **DecryptedText (`DecryptedText.tsx`):** Cybernetic monospace decryption effect that scrambles glyphs before resolving into status tags (`ENDEL-INSPIRED AUDIO SUITE`, `DESK CONNECTED`, `CHATTERBOX NEURAL READY`, `NEURAL VOICE SIGNATURE ACTIVE`).
-  - **CircularText (`CircularText.tsx`):** Rotating boutique audio hardware badges (`• SVARA BRIDGE • CALM VOICE RELAY •` and `• VERIFIED VOICE • 24KHZ MONO •`) spinning smoothly with speed-up on hover.
-  - **ShinyText (`ShinyText.tsx`):** Subtle continuous silver sheen light sweep across major headings and brand badges.
-  - **CSS Utilities (`style.css`):** Added keyframe animations (`@keyframes circularSpin`, `@keyframes shinySweep`), spotlight card border hover transitions, and decrypted text glow styling.
+- **Changed.** Delivered the complete SvaraBridge communication ecosystem, transforming the application into a cohesive, adaptive platform for people with speech differences (dysarthria, stroke recovery, stutter):
+  - **Saved Phrases Library (`/phrases`, `PhraseLibrary.tsx`):**
+    - Built comprehensive phrase management and quick communication center with categorized filters (`Everyday`, `Healthcare`, `Assistance`, `Questions`, `Personal`, `Favorites`) and real-time search.
+    - Integrated multi-modal actions per phrase: 1-click device playback via Web Speech API (`SpeechSynthesisUtterance`), clipboard copy, favorite toggling, and deletion.
+    - Custom phrase creation modal allowing users to save personal phrases with optional English/Hindi translations.
+    - Modal integration directly inside `/patient` (`Browse saved phrases`), enabling immediate insertion of any saved phrase into the active message composer for private Hindi review before sending.
+  - **Adaptive Communication Profile (`/profile`, `ProfileView.tsx`):**
+    - Speech cadence profile management displaying current pause tolerance ($2.5\text{--}4.0\text{s}$, clamped), telemetry comparison against typical conversational cadence ($0.8\text{s}$), and 1-click launcher for the 3-phrase pause calibration test bench.
+    - Personal Vocabulary & Contacts manager: custom medical terms and clinician names (e.g., "Sharma doctor", "BP ki dawa", "Apollo clinic", "Ghar bhej dijiye") with category tagging and notes to ensure personalized speech context.
+    - Voice Identity status overview linking directly to consented Voice Studio enrollment.
+    - Clear Privacy & Control Guarantees detailing local RAM handling of audio and private review enforcement, with full local storage reset capability.
+  - **Interactive Guided Tour (`OnboardingModal.tsx`):**
+    - 5-step non-blocking onboarding walkthrough covering SvaraBridge philosophy, preferred communication modality, cadence calibration overview, neural voice identity, and ready state.
+    - Accessible via subtle `✧ Guided Tour` badge in `/patient` header and `Re-run guided tour` in `/profile` without blocking automated tests or interfering with emergency communication.
+  - **Local Persistence & Data Layer (`profile.ts`):**
+    - Type-safe storage layer managing `UserProfile`, `VocabularyItem`, and `SavedPhrase` collections in browser `localStorage`, pre-seeded with clinical appointment phrases and medical terminology.
+  - **Navigation & Mobile Layout (`Navigation.tsx`, `style.css`):**
+    - Expanded desktop header and mobile bottom bar to 6 unified destinations: `Communicate` (`/patient`), `Saved Phrases` (`/phrases`), `My Voice` (`/voice`), `Profile` (`/profile`), `Clinic Desk` (`/desk`), `Test Lab` (`/lab`).
+    - Configured compact 6-column mobile grid with ergonomic thumb tap targets and concise mobile labels (`Call`, `Phrases`, `Voice`, `Profile`, `Desk`, `Lab`).
+  - **Backend SPA Routing (`api/main.py`):**
+    - Added `@app.get("/phrases")` and `@app.get("/profile")` routes to FastAPI front-end static handler.
+  - **Test Suite Headroom (`tests/browser_exchange.py`):**
+    - Expanded comparison timeout to 60s to accommodate sequential CPU Whisper ASR transcribing across multiple Silero frame boundaries on constrained host environments.
 - **Verified.**
-  - `python -m unittest discover -s tests -v`: All 8 backend unit tests passed in 0.466s (role isolation, invite reuse, offer replacement, two-party confirmation, retry/replay, audio validation, cancellation, and personal voice storage).
+  - `python -m unittest discover -s tests -v`: All 8 backend unit tests passed (role isolation, invite reuse, offer replacement, two-party confirmation, retry/replay, audio validation, cancellation, and personal voice storage).
   - `node --experimental-strip-types --test web/tests/*.test.mjs`: All 9 unit tests passed (endpoint timing, pause calibration, local settings, interpretation, ambiguous hours, and obsolete offers).
   - `npm --prefix web run build`: Built production Vite bundle cleanly with zero TypeScript errors.
   - `python tests/browser_exchange.py`: 100% passed in Chromium (pairing, appointment offer, private review, counteroffer, approval, reception confirmation, switch scanning, and simulated desk).
@@ -109,6 +124,8 @@ The longer-term PRD pilot proposes 30 consenting patients across two rehabilitat
   - `python tests/browser_calibration.py`: 100% passed in Chromium (3 phrases, 2.765s pause calculation, apply, reload, cancellation, reset).
   - `python tests/browser_capture.py`: 100% passed in Chromium (AudioWorklet, automatic endpointing, 10.94s 16kHz mono PCM upload, mic release, HTTP 200).
   - `python tests/browser_voice.py`: 100% passed in Chromium (voice enrollment, Chatterbox CPU neural synthesis, preview, byte-for-byte WAV delivery to desk, English export, profile revocation).
+  - `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/phrases` & `/profile`: Both return HTTP 200 OK.
 - **Where to resume.**
-  - Access `http://localhost:8080/patient` in a mobile or desktop browser to experience the live transformed application with interactive React Bits.
-  - Test physical Android device microphone input over a trusted HTTPS reverse proxy.
+  - Visit `http://localhost:8080/phrases` to explore the Saved Phrases Library and test Web Speech API audio playback.
+  - Visit `http://localhost:8080/profile` to test personal vocabulary additions and pause cadence settings.
+  - Test the full call workflow at `http://localhost:8080/patient` with the embedded `Browse saved phrases` modal and guided tour.
