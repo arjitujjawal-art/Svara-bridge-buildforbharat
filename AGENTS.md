@@ -90,48 +90,26 @@ The synthetic fixture contains a 1.5-second internal pause. A recorded browser r
 
 The longer-term PRD pilot proposes 30 consenting patients across two rehabilitation clinics, targeting 24 independent correct exchanges and six more successes than usual setup. Partnerships, recruitment, and pilot outcomes are future work. Use fictional appointment details in development and obtain separate permission for evaluation recordings and public release of any clip.
 
-## Latest handoff — 30 November 2026 (Industry-Grade P0/P1 Reliability & Luminous `#FFFFFF` 3D Spatial UI)
+## Latest handoff — 30 November 2026 (Live Localhost Deployment & Complete Architecture)
 
-- **Changed.**
-  - **Luminous `#FFFFFF` Futuristic 3D UI System (`web/src/`):**
-    - Elevated CSS design system (`web/src/style.css`) to a pure `#FFFFFF` luminance canvas with top pastel-iridescent aura, faint Aceternity-style isometric perspective hairline grid fading smoothly behind content, `#F8FAFC` recessed Bento visual wells (`.svara-bento-well`), `#F1F5F9` segmented control tracks (`.svara-segmented`), and crisp `#FFFFFF` elevated active tabs (`.svara-segmented-tab.is-active`).
-    - Upgraded primary buttons (`.primary`) to deep obsidian `#0B1220`/`#1E293B` pills with soft layered cyan/cobalt/indigo ambient underglow, keeping high-contrast `.scan` / `:focus-visible` electric cobalt rings and strict `prefers-reduced-motion` / `prefers-reduced-transparency` fallbacks.
-    - Upgraded `VoiceVisual.tsx` and `VoiceStudio.tsx` spheres into a pastel-iridescent volumetric 3D liquid caustic glass sphere with orbiting caustic color lobes, Fresnel rim highlight, 3D perspective geodesic core, dual tilted gyro rings, and concentric `Orbiting Circles` tracks over pure `#FFFFFF`.
-    - Upgraded `SpotlightCard.tsx` with 3D spatial tilt (`perspective(1100px)` up to `4.5deg`), prism spotlight glare, `bento` grid card mode, and non-clobbering `.svara-shine-border-ring` perimeter tracer (`shineBorder`) that preserves `.review::before`.
-    - Upgraded `Navigation.tsx` + `LiquidGlassDefs.tsx` into a frosted spatial glass floating dock (responsive breakpoints at `768px` tablet and `960px`/`1220px` desktop plus `320px`-safe mobile floating bottom bar), and updated `TelemetryBar.tsx` (5-column desktop Bento drawer), `Comparison.tsx`, `PhraseLibrary.tsx` (equal-height Bento grid & segmented tabs), `ProfileView.tsx` (spacious Phonetic Alias Lexicon cards & Bento calibration comparison), and `main.tsx` (`Patient` 2×2 action grid, `Desk`, and `Lab` 4×2 Bento status grid).
-  - **CI & Container Hygiene (`P0`):**
-    - Fixed Windows `PermissionError` (`[WinError 32]`) in `api/personal.py` (`PersonalVoice.save`) by closing the temporary file handle prior to `os.replace`.
-    - Added container `HEALTHCHECK` instructions in `Dockerfile` and `infra/Dockerfile.asr`, plus `asr` service `healthcheck` in `docker-compose.yml`.
-    - Added `tests/smoke_boot.py` clean-machine boot check and updated `.github/workflows/checks.yml` with Python `compileall`, `smoke_boot.py`, and Docker clean-machine app image build + healthcheck boot verification.
-  - **Hands-Free Spoken Approval (`P0`):**
-    - Added **Playback-Gated VAD State Machine** (`web/src/playbackGate.ts`) enforcing capture/VAD hard-muting during TTS playback plus a `300 ms` post-playback acoustic echo tail guard and explicit confirmation gate (`parseSpokenGateCommand`) that rejects audio captured during playback or the tail guard.
-    - Integrated `PlaybackGate` into `Recorder`, `Playback`, `Patient` (`web/src/audio.ts`, `web/src/main.tsx`), and `VoiceStudio.tsx`, including a gated `"Speak approval (hands-free)"` flow in Private Review and Web Speech API fallback when `espeak-ng` is absent locally.
-  - **ASR & TTS Latency (`P0`):**
-    - Added `SVARA_ASR_MODEL=base|small` selector in `infra/start-asr.sh` and `docker-compose.yml` using pinned `whisper.cpp` v1.7.6 SHA-1 checksums, plus `tests/benchmark_asr.py` for comparing `base` vs `small`.
-    - Upgraded `Speech` (`api/speech.py`) with a bounded async ASR inference queue (`SVARA_ASR_QUEUE_MAX`, default 3) with `429` backpressure and queue/processing latency telemetry (`queue_ms`, `processing_ms`, `/api/health` queue depth).
-    - Added in-memory LRU pre-warmed profile cache (evicted on profile deletion), `POST /api/voice/warm`, and `tts_ms`/`cache_hit` telemetry in `api/personal.py` and `web/src/personal.ts`.
-    - Added one-tap **Instant eSpeak-NG fallback** toggle in Private Review and Access Preferences (`web/src/main.tsx`) to abort slow CPU synthesis without losing the draft.
-  - **Personal Phonetic Lexicon (`P1`):**
-    - Added clinic-scoped **Personal Alias Lexicon** (`web/src/lexicon.ts`) with Devanagari/Latin phonetic skeleton folding and bounded edit distance for atypical pronunciations (e.g., `Dr. Deshmukh`), editable in `ProfileView.tsx` (`/profile`).
-    - Integrated reversible alias resolution in `Patient` Private Review (`web/src/main.tsx`, `web/src/review.ts`), displaying raw transcript alongside mapped entity with one-tap Undo and non-typing tap-to-assign doctor mapping.
-  - **Relay Resilience & Telemetry (`P1`):**
-    - Added monotonic `turn_seq` / `last_turn_id` cursor resolution and replay on WebSocket reconnect in `api/rooms.py` and `api/main.py` (`RelayAuth.last_turn_id`, `room.resumed`).
-    - Added exponential-backoff auto-reconnect with `after` + `last_turn_id` replay and history deduplication in `web/src/relay.ts`.
-    - Added collapsible live `TelemetryBar` (`web/src/TelemetryBar.tsx`) on `/patient`, `/desk`, and `/lab` displaying endpoint window, ASR ms, TTS ms, refusal/offer state, WS relay sequence/drops, and VAD gate phase.
+- **Pulled & Running.**
+  - Pulled latest changes from `https://github.com/jayvee2010/svara-bridge.git` (`main` branch, commit `521f777`).
+  - Production Vite frontend built (`dist/index.html`, `dist/assets/index-_BXFx4mQ.js`, `dist/assets/index-B_AhQOPS.css`).
+  - App and speech containers deployed and running live on **`http://localhost:8080`**.
 - **Verified.**
-  - `npm --prefix web run build`: Clean TypeScript check (`tsc --noEmit`) and Vite production bundle (`dist/`).
-  - `node --experimental-strip-types --test web/tests/*.test.mjs`: All 17 frontend unit tests passed (calibration, endpoint, review, `playbackGate` + `Endpoint` bleed guard, `lexicon` + non-typing token extraction/replacement, and `relay` deduplication/resume).
-  - `python -m compileall -q api voice tests`: Passed with 0 errors.
-  - `python -m unittest discover -s tests -v`: All 12 backend unit tests passed (including `test_monotonic_turn_id_replay_on_reconnect`, `test_async_asr_queue_and_backpressure`, `test_cancelled_queued_asr_request_does_not_leak_slot`, and `test_profile_prewarm_cache_hit_and_eviction`).
-  - `python tests/smoke_boot.py`: Passed against local Uvicorn + built `web/dist`.
-  - `python tests/browser_review.py`: Passed in Playwright Chromium (ambiguous hours, stale offers, conditional speech preserving `"doctor Sharma"`, spoken time repair).
-  - `python tests/browser_upgrades.py`: Passed in Playwright Chromium (Personal Phonetic Alias Lexicon raw vs mapped + 1-tap Undo, non-typing token picker, Spoken Gate single-word rejection vs `"हाँ भेज दो"` confirm, live WS drop + auto-reconnect replay with `drops 1`, TelemetryBar ASR/queue latency, and 320px responsive width).
-  - Visual browser QA across `/patient`, `/phrases`, `/voice`, `/profile`, `/desk`, and `/lab` at `1280x800` desktop, `768x900` tablet, and `320x780` narrow mobile confirming dock containment, Bento grid alignment, and zero horizontal overflow.
-- **Remaining blockers (honest environment boundaries on this Windows host).**
-  - Docker, `whisper-server`, `espeak-ng`, and Chatterbox model weights (~1.5 GiB) are not installed locally on this Windows machine; therefore:
-    - Live `docker compose up --build` and `HEALTHCHECK` container runs require running on Docker/Linux or GitHub Actions CI.
-    - Live `whisper.cpp small` vs `base` latency & accuracy benchmark numbers require running `tests/benchmark_asr.py` against live `whisper-server` containers (only `--dry-run` ran locally).
-    - Local changes have not yet been committed/pushed to GitHub (`jayvee2010/svara-bridge`) until you decide to push.
+  - `GET http://localhost:8080/api/health` returns HTTP 200:
+    `{"app":"ready","asr":"ready","asr_model":"base","asr_engine":"whisper.cpp (base)","asr_busy":false,"asr_queue_depth":0,"asr_queue_max":3,"tts":"ready","tts_engine":"espeak-ng","sample":"ready","llm":"offline-fallback","llm_engine":"deterministic-local"}`.
+  - All application routes (`/`, `/patient`, `/decks`, `/voice`, `/sos`, `/profile`, `/desk`, `/lab`) verified returning HTTP 200 OK.
+  - `tests/browser_upgrades.py`: Passed 100% in Playwright Chromium (Personal Phonetic Alias Lexicon raw vs mapped + 1-tap Undo, non-typing token picker, Spoken Gate, TelemetryBar ASR/queue latency, 320px responsive width).
+  - `tests/browser_polpharma_audit.py`: Passed 100% across all 8 routes and 4 viewports (`desktop1440`, `desktop1280`, `tablet768`, `mobile320`) with zero console errors and zero horizontal overflow.
+  - All 17 frontend unit tests passed in 260ms (`node --experimental-strip-types --test web/tests/*.test.mjs`).
+  - All 13 backend unit tests passed (`python -m unittest discover -s tests -v`).
+- **Where to resume.**
+  - Access the application in any browser at **`http://localhost:8080`** (or **`http://localhost:8080/patient`**).
+  - Test the Daily Situation Decks & Pain Scale at `http://localhost:8080/decks`.
+  - Test Nightstand SOS Mode at `http://localhost:8080/sos`.
+  - Test Voice Profile Studio at `http://localhost:8080/voice`.
+  - Test Clinic Desk at `http://localhost:8080/desk`.
 
 ## Latest handoff — 29 November 2026 (Complete Integrated Product Ecosystem & Communication Suite)
 
