@@ -9,6 +9,7 @@ import {
   api, ApiError, Appointment, createRoom, Credentials, emptyRoom, History, joinRoom, reduceRoom, Relay, Role, Slot,
 } from "./relay";
 import { candidate, clarifyTime, Draft, reviewDecision, timeOf } from "./review";
+import { scenes } from "./everyday";
 import { VoiceStudio } from "./VoiceStudio";
 import { renderVoice, voiceHeaders, voiceToken } from "./personal";
 import { useSwitch } from "./useSwitch";
@@ -663,7 +664,22 @@ function Lab() {
   </>;
 }
 
+function Home() {
+  const [scan, setScan] = useState(false);
+  useSwitch(scan, 2000);
+  return <>
+    <header><a href="/">SvaraBridge</a></header>
+    <main><h1>Where would you like to talk?</h1>
+      <div className="places">{scenes.map(scene => <a data-scan key={scene.id} href={`/voice?scene=${scene.id}`}>
+        <strong>{scene.name}</strong><span>{scene.goal}</span></a>)}
+        <a data-scan href="/patient"><strong>At the clinic</strong><span>Discuss an appointment with a receptionist on a second device.</span></a>
+      </div><p><a data-scan href="/voice">My voice and free-form messages</a></p><a href="/lab">Test lab</a>
+      <p><button data-scan aria-pressed={scan} onClick={() => setScan(!scan)}>{scan ? "Pause scanning" : "Start switch scanning"}</button></p>
+    </main></>;
+}
+
 function App() {
+  if (location.pathname === "/") return <Home />;
   if (location.pathname === "/voice") return <VoiceStudio />;
   if (location.pathname === "/desk") return <Desk />;
   if (location.pathname === "/lab") return <Lab />;

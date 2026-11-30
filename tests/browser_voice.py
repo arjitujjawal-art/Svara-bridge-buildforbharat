@@ -57,6 +57,22 @@ def run():
             button("Please give me a moment.").click()
             expect(patient.get_by_role("link", name="Download voice message")).to_have_count(0)
 
+            patient.goto(origin + "/voice?scene=shopping")
+            expect(patient.get_by_text("Using your personal voice.", exact=False)).to_be_visible()
+            patient.get_by_label("What would you like to say?").fill("A blue shirt, please.")
+            with patient.expect_response(lambda r: "/api/voice/renders/" in r.url and r.request.method == "GET",
+                                         timeout=120000) as personal_preview:
+                button("Generate private preview").click()
+            assert personal_preview.value.headers["content-type"] == "audio/wav"
+            with wave.open(io.BytesIO(bytes(patient.locator("audio").evaluate(
+                    "async player => Array.from(new Uint8Array(await (await fetch(player.src)).arrayBuffer()))"
+            )))) as rendered:
+                assert rendered.getframerate() == 24000 and rendered.getnframes() > 8000
+            button("Play private preview").click()
+            button("Approve this audio").click()
+            button("Speak aloud").click()
+            button("Use an example reply").click()
+            expect(patient.get_by_text("A blue shirt, please.", exact=True)).to_be_visible()
             patient.goto(origin + "/patient")
             button("Call my clinic").click()
             desk.goto(patient.get_by_role("link", name="Open clinic desk").get_attribute("href"))

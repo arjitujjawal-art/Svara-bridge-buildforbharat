@@ -4,7 +4,19 @@
 docker compose up --build
 ```
 
-Open `/voice` on port 8080 to create a personal voice, or `/patient` to start a Hindi/Hinglish clinic exchange. The patient reviews a draft privately, approves a revision, and then the clinic receives the approved wording. This demo uses fictional appointments and temporary rooms.
+Open the home screen at `/` on port 8080. Choose **At home**, **At the mall**, **On the move**, or **At the clinic**. The first three support a face-to-face conversation on one device. The clinic pairs two devices around a fictional appointment.
+
+## Try an everyday conversation
+
+| Place | Try this exchange |
+|---|---|
+| At home | Invite a family member to dinner. Hand them the device to type their own reply, then suggest cooking together or write a different plan. |
+| At the mall | Ask for a larger shirt. Let the shop assistant respond, then ask for the fitting room or decline the purchase. |
+| On the move | Ask whether the bus goes to the railway station. After the conductor replies, ask them to tell you when you reach your stop. |
+
+For a short judge walkthrough, open **At the mall**. Choose Hindi or English and select a phrase, dictate in Hindi/Hinglish, or type your own request. **Generate private preview**, listen (use headphones for privacy), then **Approve this audio** and **Speak aloud**. A nearby listener can type a reply on the device. A solo presenter can use the labeled **example reply**. Express a follow-up and choose **Finish conversation** to see the exchange. The transcript lasts until you leave or reload the page. Ask the judge to supply a different reply or change the speaker’s final decision.
+
+Everyday conversations use the speaker’s existing personal voice when enrolled. A fresh browser can use the local standard voice immediately. Go to **My voice and free-form messages** for enrollment and voice-message export.
 
 ## Speak in your own voice
 
@@ -99,6 +111,7 @@ python tests/browser_review.py
 python tests/browser_capture.py
 python tests/browser_calibration.py
 python tests/browser_voice.py
+python tests/browser_everyday.py
 ```
 
 Set `CHROMIUM_PATH` to use a system Chromium and `SVARA_TEST_ORIGIN` if the app is on another port. Browser tests use a synthetic fixture and separate browser contexts. They do not replace live Android or native-speaker intelligibility tests.

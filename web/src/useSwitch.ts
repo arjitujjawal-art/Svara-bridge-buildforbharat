@@ -3,9 +3,9 @@ import { useEffect } from "react";
 export function useSwitch(enabled: boolean, speed: number) {
   useEffect(() => {
     if (!enabled) return;
-    let active: HTMLButtonElement | null = null;
+    let active: HTMLElement | null = null;
     function advance() {
-      const buttons = [...document.querySelectorAll<HTMLButtonElement>("main button[data-scan]:enabled")];
+      const buttons = [...document.querySelectorAll<HTMLElement>("main button[data-scan]:enabled, main a[data-scan][href]")];
       const index = active ? buttons.indexOf(active) : -1;
       active?.classList.remove("scan");
       active = buttons[(index + 1) % buttons.length] ?? null;
@@ -14,7 +14,7 @@ export function useSwitch(enabled: boolean, speed: number) {
     function activate(event: KeyboardEvent) {
       if (event.code !== "Space" || (event.target as HTMLElement | null)?.closest("input, textarea, select")) return;
       event.preventDefault();
-      if (!event.repeat && active?.isConnected && !active.disabled) active.click();
+      if (!event.repeat && active?.isConnected && !active.matches(":disabled")) active.click();
     }
     advance();
     const timer = window.setInterval(advance, speed);

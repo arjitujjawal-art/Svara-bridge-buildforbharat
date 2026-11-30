@@ -34,6 +34,7 @@ class RelayAuth(Payload):
 
 class Say(Payload):
     text: Text
+    language: Literal["hi", "en"] = "hi"
 
 
 def rejection(error: RoomError) -> dict:
@@ -100,7 +101,7 @@ def create_app() -> FastAPI:
     @app.post("/api/speech", response_class=Response)
     async def say(body: Say, room_id: UUID, authorization: Annotated[str, Header()] = ""):
         room, _ = authenticate(room_id, authorization)
-        wav = await speech.synthesize(body.text)
+        wav = await speech.synthesize(body.text, body.language)
         if room.ended or room.expired():
             raise RoomError("room_ended", "Start a new room to continue.")
         return Response(wav, media_type="audio/wav")

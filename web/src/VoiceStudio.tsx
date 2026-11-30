@@ -4,14 +4,18 @@ import { prepareReferences, rememberVoice, renderVoice, voiceHeaders, voiceToken
 import { api, ApiError, createRoom, Credentials } from "./relay";
 import { useSwitch } from "./useSwitch";
 
-type Lang = "hi" | "en";
+import { scenes, wording, type Language as Lang } from "./everyday";
 type AudioClip = { id: string; url: string; blob: Blob };
 export function VoiceStudio() {
+  const scene = scenes.find(item => item.id === new URLSearchParams(location.search).get("scene"));
+  const [turns, setTurns] = useState<{ who: string; text: string }[]>([]);
+  const [stage, setStage] = useState<"compose" | "speak" | "reply" | "done">("compose");
+  const [reply, setReply] = useState("");
   const [token, setToken] = useState(voiceToken);
   const [files, setFiles] = useState<File[]>([]);
   const [consent, setConsent] = useState(false);
   const [text, setText] = useState("");
-  const [language, setLanguage] = useState<Lang>("hi");
+  const [language, setLanguage] = useState<Lang>(scene ? "en" : "hi");
   const [clip, setClip] = useState<AudioClip | null>(null);
   const [approved, setApproved] = useState(false);
   const [heard, setHeard] = useState(false);
@@ -27,7 +31,7 @@ export function VoiceStudio() {
   const room = useRef<Credentials | null>(null);
   useSwitch(scan, 2000);
   const locked = !!busy || recording;
-  const phrases = language === "hi"
+  const phrases = scene ? (turns.length ? scene.responses : scene.openings).map(line => wording(line, language)) : language === "hi"
     ? ["कृपया थोड़ा रुकिए।", "मुझे पानी चाहिए।", "मैं कुछ कहना चाहता हूँ।"]
     : ["Please give me a moment.", "I need some water.", "I have something to say."];
 
@@ -110,15 +114,32 @@ export function VoiceStudio() {
     if (job.signal.aborted) { recorder.stop(); return; }
     capture.current = recorder; setRecording(true);
   }
+  function addReply(value: string, example = false) {
+    if (!scene || !value.trim()) return;
+    setTurns(previous => [...previous, { who: example ? "Example reply" : scene.listener, text: value.trim() }]);
+    setReply(""); edit(""); setStage("compose");
+  }
   function file() {
     return new File([clip!.blob], "SvaraBridge-personal-AI-voice.wav", { type: "audio/wav" });
   }
   return <>
-    <header><a href="/patient">SvaraBridge</a><span>PERSONAL VOICE</span></header>
-    <main><h1>My voice</h1>
+    <header><a href="/">SvaraBridge</a><span>PERSONAL VOICE</span></header>
+    <main><h1>{scene?.name ?? "My voice"}</h1>
+      {scene && <><p>{scene.goal}</p><p>{token ? "Using your personal voice." : "Using the standard voice."} <a href="/voice">Manage my voice</a></p></>}
+      {scene && turns.length > 0 && <section aria-label="Conversation"><h2>Conversation</h2>
+        <ol className="history">{turns.map((turn, index) => <li key={index}><strong>{turn.who}</strong><p>{turn.text}</p></li>)}</ol>
+      </section>}
+      {stage === "done" && <section><h2>Conversation finished</h2><a data-scan className="button" href="/">Choose another conversation</a></section>}
+      {scene && stage === "reply" && <section><h2>{scene.listener}’s turn</h2>
+        <label>Reply on this device<textarea value={reply} maxLength={600} onChange={e => setReply(e.target.value)} /></label>
+        <div className="actions"><button data-scan disabled={!reply.trim()} onClick={() => addReply(reply)}>Add reply</button>
+        {turns.length === 1 && <button data-scan onClick={() => addReply(wording(scene.example, language), true)}>Use an example reply</button>}
+        <button data-scan onClick={() => { edit(""); setStage("compose"); }}>Continue without a reply</button>
+        <button data-scan onClick={() => setStage("done")}>Finish conversation</button></div>
+      </section>}
       <p role="status">{busy || notice}</p>
-      {status?.model === "unavailable" && <p>The personal voice model is unavailable. <button onClick={refresh}>Check again</button></p>}
-      {!token ? <section><h2>Create a voice profile</h2>
+      {(!scene || token) && status?.model === "unavailable" && <p>The personal voice model is unavailable. <button onClick={refresh}>Check again</button></p>}
+      {!token && !scene ? <section><h2>Create a voice profile</h2>
         <p>Choose one to three clear recordings of yourself from before your speech changed. Trim them to your voice alone. The app takes up to 15 seconds total, divided across the beginnings of your clips.</p>
         <label>Reference recordings<input type="file" accept="audio/*" multiple disabled={locked}
           onChange={e => setFiles(Array.from(e.target.files ?? []))} /></label>
@@ -128,7 +149,7 @@ export function VoiceStudio() {
         <button data-scan className="primary" disabled={locked || !consent || files.length < 1 || files.length > 3 || status?.model !== "installed"}
           onClick={() => void work("Learning your voice…", enroll)}>Create my voice</button>
       </section> : <>
-      <section><h2>Compose a message</h2>
+      {stage === "compose" && <section><h2>Compose a message</h2>
         <label>Spoken language<select disabled={locked} value={language} onChange={e => {setLanguage(e.target.value as Lang); invalidate();}}>
           <option value="hi">Hindi</option><option value="en">English</option>
         </select></label>
@@ -136,21 +157,49 @@ export function VoiceStudio() {
         <div className="actions">{phrases.map(phrase => <button data-scan key={phrase} disabled={locked} onClick={() => edit(phrase)}>{phrase}</button>)}</div>
         {recording ? <button data-scan onClick={() => void finish()}>Finish speaking</button>
           : <button data-scan disabled={locked} onClick={() => void work("Opening microphone…", record)}>Dictate in Hindi or Hinglish</button>}
-        <button data-scan className="primary" disabled={locked || !text.trim() || status?.model !== "installed"} onClick={() => void work("Generating your speech…", async () => {
+        <button data-scan className="primary" disabled={locked || !text.trim() || (!!token && status?.model !== "installed")} onClick={() => void work("Generating your speech…", async () => {
           invalidate();
+          if (!token) {
+            async function standardAudio() {
+              room.current ??= await createRoom();
+              return api(`/api/speech?room_id=${room.current.room_id}`, {method: "POST",
+                headers: voiceHeaders(room.current.token), body: JSON.stringify({text: text.trim(), language})});
+            }
+            const response = await standardAudio().catch(error => {
+              if (!(error instanceof ApiError) || error.code !== "room_missing") throw error;
+              room.current = null;
+              return standardAudio();
+            });
+            const blob = await response.blob();
+            setClip({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) });
+            return;
+          }
           const id = await renderVoice(token, text.trim(), language);
           const blob = await (await api(`/api/voice/renders/${id}`, { headers: voiceHeaders(token) })).blob();
           setClip({ id, blob, url: URL.createObjectURL(blob) });
         })}>Generate private preview</button>
-      </section>
-      {clip && <section><h2>{approved ? "Approved personal audio" : "Review generated speech"}</h2>
-        <p>{text}</p><audio key={clip.id} ref={player} controls controlsList="nodownload" src={clip.url} onEnded={() => setHeard(true)} />
-        <button data-scan disabled={locked} onClick={() => void player.current?.play().catch(e => setNotice(e.message))}>{approved ? "Speak aloud" : "Play private preview"}</button>
+      </section>}
+      {clip && <section><h2>{approved ? "Approved audio" : "Review generated speech"}</h2>
+        <p>{text}</p><audio key={clip.id} ref={player} controls controlsList="nodownload" src={clip.url} onError={() => { setNotice("Playback failed. Generate a new preview to retry."); setStage("compose"); }} onEnded={() => {
+          setHeard(true);
+          if (scene && stage === "speak") {
+            setTurns(previous => [...previous, { who: "You", text: text.trim() }]);
+            invalidate(); setText(""); setStage("reply");
+          }
+        }} />
+        <button data-scan disabled={locked || stage === "speak"} onClick={() => {
+          if (approved && scene) setStage("speak");
+          void player.current?.play().catch(e => { setStage("compose"); setNotice(e.message); });
+        }}>{approved ? "Speak aloud" : "Play private preview"}</button>
+        {stage === "speak" && <button data-scan onClick={() => {
+          if (player.current) { player.current.pause(); player.current.currentTime = 0; }
+          setStage("compose");
+        }}>Stop speaking</button>}
         <p>Listen for the intended words and a voice you recognise.</p>
         {!approved && <button data-scan disabled={locked || !heard} onClick={() => void work("Approving…", async () => {
-          await api(`/api/voice/renders/${clip.id}/approve`, { method: "POST", headers: voiceHeaders(token) }); setApproved(true);
+          if (token) await api(`/api/voice/renders/${clip.id}/approve`, { method: "POST", headers: voiceHeaders(token) }); setApproved(true);
         })}>Approve this audio</button>}
-        {approved && <div className="actions">
+        {approved && !!token && <div className="actions">
           <a className="button" href={clip.url} download="SvaraBridge-personal-AI-voice.wav">Download voice message</a>
           {navigator.canShare?.({ files: [file()] }) && <button data-scan disabled={locked} onClick={() => void work("Sharing…", async () => {
             await navigator.share({ files: [file()], title: "My AI-generated voice message" });
@@ -161,7 +210,7 @@ export function VoiceStudio() {
           })}>Call {status.phone_destination} and play message</button> : <p>Phone delivery needs a configured calling account and destination.</p>}
         </div>}
       </section>}
-      <section><h2>Voice profile</h2>
+      {!scene && <section><h2>Voice profile</h2>
         {status?.profile_id && <details><summary>Phone setup identifier</summary><code>{status.profile_id}</code></details>}
         {deleting ? <><p>Delete the stored voice features and invalidate hosted clips? Files already shared may be retained by recipients.</p>
           <button disabled={locked} onClick={() => void work("Deleting…", async () => {
@@ -170,9 +219,9 @@ export function VoiceStudio() {
           })}>Delete my voice profile</button>
           <button disabled={locked} onClick={() => setDeleting(false)}>Keep profile</button></>
           : <button disabled={locked} onClick={() => setDeleting(true)}>Remove profile</button>}
-      </section></>}
+      </section>}</>}
       <button data-scan aria-pressed={scan} onClick={() => setScan(!scan)}>{scan ? "Pause scanning" : "Start switch scanning"}</button>
-      <p><a href="/patient">Clinic call</a></p>
+      <p><a href="/">All conversations</a> · <a href="/patient">Clinic call</a></p>
     </main>
   </>;
 }

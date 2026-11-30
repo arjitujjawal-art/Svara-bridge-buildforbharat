@@ -110,7 +110,7 @@ class Speech:
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             raise RoomError("asr_unavailable", "Recognition failed. Retry or use a saved phrase.", 503) from exc
 
-    async def synthesize(self, text: str) -> bytes:
+    async def synthesize(self, text: str, language: str = "hi") -> bytes:
         if not self.espeak:
             raise RoomError("tts_unavailable", "Hindi server speech is unavailable.", 503)
         if self.tts_jobs >= 2:
@@ -119,7 +119,7 @@ class Speech:
         process = None
         try:
             process = await asyncio.create_subprocess_exec(
-                self.espeak, "-v", "hi", "-s", "145", "--stdin", "--stdout",
+                self.espeak, "-v", language, "-s", "145", "--stdin", "--stdout",
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,

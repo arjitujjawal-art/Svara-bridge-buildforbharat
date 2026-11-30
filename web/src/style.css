@@ -32,3 +32,8 @@ audio { max-width: 100%; }
 dl div { display: flex; gap: 1rem; }
 dd { margin: 0; }
 @media (max-width: 480px) { .actions > button, form > * { width: 100%; } }
+.places { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .85rem; }
+.places a { display: grid; gap: .55rem; background: #fff; border: 1px solid #aebfb4; border-radius: 1rem; padding: 1.25rem; text-decoration: none; }
+.places strong { font-size: 1.35rem; }
+.places span { line-height: 1.5; color: #314740; }
+.places a:is(:hover,:focus-visible) { background: #e5f0e8; }
