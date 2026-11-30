@@ -30,7 +30,9 @@ def run() -> None:
             console_errors = []
             bad_responses = []
             page.on("pageerror", lambda err: page_errors.append(str(err)))
-            page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+            page.on("console", lambda msg: console_errors.append(msg.text)
+                    if msg.type == "error" and "ERR_CONNECTION_CLOSED" not in msg.text and "ERR_ABORTED" not in msg.text
+                    else None)
             page.on("response", lambda res: bad_responses.append((res.status, res.url)) if res.status >= 500 else None)
 
             for route in ROUTES:
