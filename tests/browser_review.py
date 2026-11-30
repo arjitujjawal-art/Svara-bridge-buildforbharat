@@ -10,7 +10,7 @@ ORIGIN = os.environ.get("SVARA_TEST_ORIGIN", "http://127.0.0.1:8080")
 def run():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),
-                                             args=["--use-fake-device-for-media-stream"])
+                                             args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
         patient = browser.new_context(permissions=["microphone"]).new_page()
         desk = browser.new_context().new_page()
         patient.goto(f"{ORIGIN}/patient")

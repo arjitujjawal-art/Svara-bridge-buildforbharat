@@ -5,6 +5,12 @@ services:
       - "${SVARA_PORT:-8080}:8000"
     environment:
       SVARA_ASR_ORIGIN: http://asr:8081
+      SVARA_ASR_MODEL: ${SVARA_ASR_MODEL:-base}
+      SVARA_FREELLMAPI_ORIGIN: ${SVARA_FREELLMAPI_ORIGIN:-}
+      SVARA_FREELLMAPI_KEY: ${SVARA_FREELLMAPI_KEY:-}
+      SVARA_FREELLMAPI_MODEL: ${SVARA_FREELLMAPI_MODEL:-auto}
+      SVARA_OLLAMA_ORIGIN: ${SVARA_OLLAMA_ORIGIN:-}
+      SVARA_OLLAMA_MODEL: ${SVARA_OLLAMA_MODEL:-llama3.1:latest}
       SVARA_TWILIO_ACCOUNT: ${SVARA_TWILIO_ACCOUNT:-}
       SVARA_TWILIO_TOKEN: ${SVARA_TWILIO_TOKEN:-}
       SVARA_PHONE_PROFILE: ${SVARA_PHONE_PROFILE:-}
@@ -28,8 +34,17 @@ services:
     build:
       context: .
       dockerfile: infra/Dockerfile.asr
+    environment:
+      SVARA_ASR_MODEL: ${SVARA_ASR_MODEL:-base}
+      SVARA_ASR_THREADS: ${SVARA_ASR_THREADS:-2}
     volumes:
       - model:/models
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8081/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 volumes:
   model:
   voice-model:

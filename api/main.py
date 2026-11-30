@@ -12,13 +12,31 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field, StringConstraints, ValidationError
 from starlette.requests import ClientDisconnect
 
+from .assist import Assist, AssistRequest
 from .protocol import ACTION, Payload, Text
 from .personal import install_voice_routes
 from .rooms import ROOM_IDLE, Room, RoomError, Rooms
 from .speech import MAX_WAV, SAMPLE, Speech, read_audio
 
 Token = Annotated[str, StringConstraints(min_length=20, max_length=64)]
-DIST = Path(os.environ.get("SVARA_WEB_DIST", "/app/web/dist"))
+_CONTAINER_DIST = Path("/app/web/dist")
+_LOCAL_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
+DIST = Path(os.environ.get("SVARA_WEB_DIST", str(_CONTAINER_DIST if _CONTAINER_DIST.is_dir() else _LOCAL_DIST)))
+
+
+def _load_local_env() -> None:
+    env_path = Path(__file__).resolve().parent.parent / ".env"
+    if not env_path.is_file():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
 
 
 class Join(Payload):
@@ -30,6 +48,7 @@ class RelayAuth(Payload):
     room_id: UUID
     token: Token
     after: Annotated[int, Field(ge=0)] | None = None
+    last_turn_id: UUID | None = None
 
 
 class Say(Payload):
@@ -42,7 +61,8 @@ def rejection(error: RoomError) -> dict:
 
 
 def create_app() -> FastAPI:
-    rooms, speech = Rooms(), Speech()
+    _load_local_env()
+    rooms, speech, assist = Rooms(), Speech(), Assist()
 
     @asynccontextmanager
     async def lifecycle(_: FastAPI):
@@ -75,7 +95,11 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     async def health():
-        return await speech.health()
+        data = await speech.health()
+        llm_status, llm_engine = await assist.health()
+        data["llm"] = llm_status
+        data["llm_engine"] = llm_engine
+        return data
 
     @app.post("/api/rooms", status_code=201)
     async def create_room():
@@ -101,10 +125,21 @@ def create_app() -> FastAPI:
     @app.post("/api/speech", response_class=Response)
     async def say(body: Say, room_id: UUID, authorization: Annotated[str, Header()] = ""):
         room, _ = authenticate(room_id, authorization)
+        started = time.monotonic()
         wav = await speech.synthesize(body.text, body.language)
+        tts_ms = round((time.monotonic() - started) * 1000)
         if room.ended or room.expired():
             raise RoomError("room_ended", "Start a new room to continue.")
-        return Response(wav, media_type="audio/wav")
+        return Response(
+            wav,
+            media_type="audio/wav",
+            headers={"X-TTS-Ms": str(tts_ms), "X-TTS-Engine": speech.last_tts_engine},
+        )
+
+    @app.post("/api/assist")
+    async def run_assist(body: AssistRequest, room_id: UUID, authorization: Annotated[str, Header()] = ""):
+        authenticate(room_id, authorization)
+        return await assist.run(body)
 
     @app.get("/api/sample.wav")
     async def sample():
@@ -150,6 +185,8 @@ def create_app() -> FastAPI:
                 "turn_id": turn_id, "revision": revision, "locale": locale,
                 "raw_text": result, "audio_ms": round(audio.frames / 16),
                 "processing_ms": round((time.monotonic() - started) * 1000),
+                "queue_ms": speech.last_queue_ms,
+                "engine": speech.last_asr_engine,
             }
         finally:
             room.speech_jobs.discard(key)
@@ -173,9 +210,10 @@ def create_app() -> FastAPI:
                 owns_connection = True
                 snapshot = room.snapshot()
                 first = room.events[0]["seq"] if room.events else room.seq + 1
+                cursor = room.resolve_cursor(auth.after, auth.last_turn_id)
                 replay = (
-                    [event for event in room.events if event["seq"] > auth.after]
-                    if auth.after is not None and first - 1 <= auth.after <= room.seq and not room.ended
+                    [event for event in room.events if event["seq"] > cursor]
+                    if cursor is not None and first - 1 <= cursor <= room.seq and not room.ended
                     else None
                 )
             if replay is None:
@@ -183,7 +221,13 @@ def create_app() -> FastAPI:
             else:
                 for event in replay:
                     await socket.send_json(event)
-                await socket.send_json({"type": "room.resumed", "seq": snapshot["seq"]})
+                await socket.send_json({
+                    "type": "room.resumed",
+                    "seq": snapshot["seq"],
+                    "turn_seq": snapshot["turn_seq"],
+                    "last_turn_id": snapshot["last_turn_id"],
+                    "replayed": len(replay),
+                })
 
             replies: asyncio.Queue[dict] = asyncio.Queue(maxsize=32)
 
@@ -247,7 +291,7 @@ def create_app() -> FastAPI:
                 await socket.close(code=1008)
             except (RuntimeError, WebSocketDisconnect):
                 pass
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, asyncio.CancelledError):
             pass
         finally:
             if room is not None and owns_connection:
@@ -259,8 +303,12 @@ def create_app() -> FastAPI:
 
     @app.get("/")
     @app.get("/patient")
-    @app.get("/desk")
+    @app.get("/phrases")
+    @app.get("/decks")
     @app.get("/voice")
+    @app.get("/sos")
+    @app.get("/profile")
+    @app.get("/desk")
     @app.get("/lab")
     async def front_end():
         if not (DIST / "index.html").is_file():

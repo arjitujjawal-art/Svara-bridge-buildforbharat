@@ -44,9 +44,20 @@ export async function prepareReferences(files: File[]) {
   return wav(pcm, rate);
 }
 
-export async function renderVoice(token: string, text: string, language: "hi" | "en", signal?: AbortSignal) {
+export async function renderVoiceDetailed(
+  token: string, text: string, language: "hi" | "en", signal?: AbortSignal,
+): Promise<{ render_id: string; tts_ms?: number; cache_hit?: boolean }> {
   const response = await api("/api/voice/renders", {
     method: "POST", headers: voiceHeaders(token), body: JSON.stringify({ text, language }), signal,
   });
-  return (await response.json()).render_id as string;
+  return await response.json();
+}
+
+export async function renderVoice(token: string, text: string, language: "hi" | "en", signal?: AbortSignal) {
+  return (await renderVoiceDetailed(token, text, language, signal)).render_id;
+}
+
+export async function warmVoiceProfile(token: string): Promise<void> {
+  if (!token) return;
+  await fetch("/api/voice/warm", { method: "POST", headers: voiceHeaders(token) }).catch(() => {});
 }

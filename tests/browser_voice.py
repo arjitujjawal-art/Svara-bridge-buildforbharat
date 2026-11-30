@@ -17,7 +17,7 @@ def run():
         microphone = Path(directory) / "microphone.wav"
         microphone.write_bytes(reference)
         browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"), args=[
-            "--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={microphone}"])
+            "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={microphone}"])
         patient = browser.new_page(permissions=["microphone"])
         desk = browser.new_page()
         button = lambda name: patient.get_by_role("button", name=name, exact=True)

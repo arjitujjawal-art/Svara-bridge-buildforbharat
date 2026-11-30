@@ -139,6 +139,30 @@ class ExchangeTests(unittest.TestCase):
             self.assertEqual(snapshot["history"], [])
             self.assertIsNone(snapshot["appointment"])
 
+    def test_monotonic_turn_id_replay_on_reconnect(self):
+        with self.peer("patient") as patient, self.peer("desk") as desk:
+            offer1 = self.offer(desk)
+            receive(patient, "desk.offer")
+            turn1 = self.decide(offer1["appointment"]["offer_id"], "decline")
+            patient.send_json(turn1)
+            receive(desk, "patient.message")
+            receive(patient, "patient.message")
+            receive(patient, "command.ack")
+            offer2 = self.offer(desk, ALTERNATE)
+            receive(patient, "desk.offer")
+            desk.send_json(event("peer.receipt", message_id=turn1["event_id"], status="delivered"))
+            receive(patient, "peer.receipt")
+        with self.client.websocket_connect("/api/relay", headers=ORIGIN) as socket:
+            socket.send_json({
+                "room_id": self.patient["room_id"],
+                "token": self.patient["token"],
+                "last_turn_id": turn1["turn_id"],
+            })
+            replayed = [socket.receive_json() for _ in range(3)]
+            self.assertEqual([item["type"] for item in replayed], ["desk.offer", "peer.receipt", "room.resumed"])
+            self.assertEqual(replayed[2]["replayed"], 2)
+            self.assertEqual(replayed[2]["last_turn_id"], turn1["turn_id"])
+
     def test_http_audio_validation_and_revision_contract(self):
         endpoint = (f"/api/turns/transcribe?room_id={self.patient['room_id']}"
                     f"&turn_id={uuid4()}&revision=1")
@@ -159,6 +183,34 @@ class ExchangeTests(unittest.TestCase):
             self.assertEqual(response.json()["revision"], 1)
             self.assertEqual(response.json()["audio_ms"], 10)
             mock.assert_awaited_once()
+
+    def test_assist_endpoint_requires_auth_and_has_offline_fallback(self):
+        from api.assist import Assist
+
+        unauth = self.client.post(
+            f"/api/assist?room_id={self.patient['room_id']}",
+            json={"mode": "repair", "text": "सोमवार सोमवार चार बजे"},
+        )
+        self.assertEqual(unauth.status_code, 401)
+        headers = {"Authorization": f"Bearer {self.patient['token']}"}
+        with patch.object(Assist, "_chat", return_value=None):
+            repaired = self.client.post(
+                f"/api/assist?room_id={self.patient['room_id']}",
+                headers=headers,
+                json={"mode": "repair", "text": "सोमवार सोमवार चार बजे", "vocabulary": ["Dr. Deshmukh"]},
+            )
+            self.assertEqual(repaired.status_code, 200, repaired.text)
+            self.assertEqual(repaired.json()["engine"], "local-heuristic")
+            self.assertIn("सोमवार चार बजे", repaired.json()["repaired"])
+
+            replies = self.client.post(
+                f"/api/assist?room_id={self.patient['room_id']}",
+                headers=headers,
+                json={"mode": "replies", "offer_display": "Friday, 4 Dec, 5:00 pm"},
+            )
+            self.assertEqual(replies.status_code, 200, replies.text)
+            self.assertEqual(replies.json()["engine"], "local-templates")
+            self.assertEqual(len(replies.json()["replies"]), 3)
 
 
 class SpeechTests(unittest.IsolatedAsyncioTestCase):
@@ -185,6 +237,67 @@ class SpeechTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0)
             await asyncio.sleep(0)
             self.assertFalse(speech.asr_busy)
+
+    async def test_async_asr_queue_and_backpressure(self):
+        from api.rooms import RoomError
+
+        speech = Speech()
+        speech.asr_origin = "http://test.invalid"
+        speech.asr_max_queue = 1
+        gate = asyncio.Event()
+        calls = 0
+
+        async def fake_inference(_):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                await gate.wait()
+            return f"utterance-{calls}"
+
+        with patch.object(speech, "infer", side_effect=fake_inference):
+            recording = Audio(wav(), 160)
+            first = asyncio.create_task(speech.transcribe(recording))
+            await asyncio.sleep(0)
+            second = asyncio.create_task(speech.transcribe(recording))
+            await asyncio.sleep(0)
+            with self.assertRaises(RoomError) as rejected:
+                await speech.transcribe(recording)
+            self.assertEqual(rejected.exception.code, "asr_busy")
+            self.assertEqual(rejected.exception.status, 429)
+            gate.set()
+            self.assertEqual(await first, "utterance-1")
+            self.assertEqual(await second, "utterance-2")
+            self.assertFalse(speech.asr_busy)
+
+    async def test_cancelled_queued_asr_request_does_not_leak_slot(self):
+        speech = Speech()
+        speech.asr_origin = "http://test.invalid"
+        speech.asr_max_queue = 2
+        gate = asyncio.Event()
+        calls = 0
+
+        async def fake_inference(_):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                await gate.wait()
+            return f"ok-{calls}"
+
+        with patch.object(speech, "infer", side_effect=fake_inference):
+            recording = Audio(wav(), 160)
+            first = asyncio.create_task(speech.transcribe(recording))
+            await asyncio.sleep(0)
+            queued_cancel = asyncio.create_task(speech.transcribe(recording))
+            third = asyncio.create_task(speech.transcribe(recording))
+            await asyncio.sleep(0)
+            queued_cancel.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await queued_cancel
+            gate.set()
+            self.assertEqual(await first, "ok-1")
+            self.assertEqual(await third, "ok-2")
+            self.assertFalse(speech.asr_busy)
+            self.assertEqual(len(speech._asr_waiters), 0)
 
 
 if __name__ == "__main__":

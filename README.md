@@ -6,6 +6,12 @@ docker compose up --build
 
 Open the home screen at `/` on port 8080. Choose **At home**, **At the mall**, **On the move**, or **At the clinic**. The first three support a face-to-face conversation on one device. The clinic pairs two devices around a fictional appointment.
 
+## Product branch
+
+The combined release keeps the everyday home screen and pairs it with the communication suite. Open `/patient` for the guided tour, standalone communication, clinic pairing, and private draft repair. The phrase library (`/phrases`), situation decks (`/decks`), and communication profile (`/profile`) are accessible from the navigation. Nightstand SOS (`/sos`) plays urgent requests and a local device alarm. A caregiver must be within hearing range.
+
+Compose runs whisper.cpp, eSpeak and the local clarity fallback without a provider key. Optional AI assistance sends the selected draft or reply context and vocabulary to the operator's configured provider. Set `SVARA_OLLAMA_ORIGIN` and optionally `SVARA_OLLAMA_MODEL` for a reachable Ollama server, or `SVARA_FREELLMAPI_ORIGIN`, `SVARA_FREELLMAPI_KEY` and `SVARA_FREELLMAPI_MODEL` for a compatible endpoint. Use deployment secrets for the key. The lab at `/lab` reports the active engines. The default ASR model is base. Set `SVARA_ASR_MODEL=small` to provision the alternate model.
+
 ## Try an everyday conversation
 
 | Place | Try this exchange |
@@ -77,7 +83,7 @@ Private review derives the caption, speech and outgoing decision from the same d
 | Capability | Current boundary | Next verification |
 |---|---|---|
 | Local recognition | One CPU worker can be busy or unavailable. The first start depends on downloading weights. | The verified base model runs in Compose. Measure refusals, critical-field errors and warm latency with consenting Hindi/Hinglish speakers. |
-| Personal word correction | The browser remembers pause timing. A correction made in private review applies to one message. | Add opt-in, reversible doctor-name mappings and verify the same word stays untouched outside doctor selection. |
+| Personal word correction | The browser supports scoped pronunciation mappings, undo and deletion. | Measure correction accuracy on unfamiliar names and speech outside the saved scope. |
 | Spoken clarification | Review accepts a spoken hour or period, buttons, and switch input. | Verify partial speech on physical Android and evaluate hands-free approval. |
 | Evaluation | The suite includes fixtures, browser microphones and two-client exchanges. | Score held-out consented recordings on critical fields, independent task completion and end-to-end latency on physical Android. |
 
@@ -112,6 +118,8 @@ python tests/browser_capture.py
 python tests/browser_calibration.py
 python tests/browser_voice.py
 python tests/browser_everyday.py
+python tests/browser_upgrades.py
+python tests/browser_polpharma_audit.py
 ```
 
 Set `CHROMIUM_PATH` to use a system Chromium and `SVARA_TEST_ORIGIN` if the app is on another port. Browser tests use a synthetic fixture and separate browser contexts. They do not replace live Android or native-speaker intelligibility tests.

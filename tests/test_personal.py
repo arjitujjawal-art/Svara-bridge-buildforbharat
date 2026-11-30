@@ -119,3 +119,17 @@ class PersonalVoiceTests(unittest.TestCase):
             self.assertEqual(self.client.get(url.path).content, self.audio)
             self.client.delete("/api/voice/profile", headers=owner)
             self.assertEqual(self.client.get(url.path).status_code, 404)
+
+    def test_profile_prewarm_cache_hit_and_eviction(self):
+        owner = self.enroll()
+        first = self.client.post("/api/voice/renders", headers=owner, json={"text": "First", "language": "en"})
+        self.assertEqual(first.status_code, 200)
+        self.assertTrue(first.json()["cache_hit"])
+        self.assertIn("tts_ms", first.json())
+        warm = self.client.post("/api/voice/warm", headers=owner)
+        self.assertEqual(warm.status_code, 200)
+        self.assertTrue(warm.json()["profile_cached"])
+        self.assertTrue(warm.json()["cache_hit"])
+        self.assertEqual(self.client.get("/api/voice/status", headers=owner).json()["cached_profiles"], 1)
+        self.assertEqual(self.client.delete("/api/voice/profile", headers=owner).status_code, 204)
+        self.assertEqual(self.client.get("/api/voice/status").json()["cached_profiles"], 0)

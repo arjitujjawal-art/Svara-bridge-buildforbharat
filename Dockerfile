@@ -5,7 +5,10 @@ RUN --mount=type=secret,id=network_ca \
     if [ -f /run/secrets/network_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/network_ca; fi; \
     npm ci
 COPY web/ ./
-RUN npm run build
+RUN npm run build && mkdir -p dist/assets/licenses \
+    && cp node_modules/@fontsource-variable/plus-jakarta-sans/LICENSE dist/assets/licenses/plus-jakarta-sans.txt \
+    && cp node_modules/@fontsource/instrument-serif/LICENSE dist/assets/licenses/instrument-serif.txt \
+    && cp node_modules/@fontsource/space-mono/LICENSE dist/assets/licenses/space-mono.txt
 
 FROM python:3.12-slim-bookworm
 WORKDIR /app
@@ -28,4 +31,5 @@ COPY --chown=65534:65534 api/ ./api/
 COPY --from=web --chown=65534:65534 /src/web/dist ./web/dist
 ENV PYTHONDONTWRITEBYTECODE=1
 USER 65534
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
 CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--workers", "1", "--no-access-log", "--ws-max-size", "8192", "--ws-max-queue", "16"]
