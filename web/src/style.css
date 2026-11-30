@@ -859,3 +859,75 @@ audio {
   letter-spacing: 0.02em;
 }
 
+/* Quick Conversational Dock (Always accessible 1-tap AAC strip) */
+.svara-quick-dock {
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.5rem;
+}
+
+.svara-dock-pills {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35rem;
+}
+
+@media (max-width: 480px) {
+  .svara-dock-pills {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.25rem;
+  }
+}
+
+.svara-dock-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.25rem;
+  min-height: 54px;
+  background: var(--surface-highlight);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  color: var(--pure-white);
+  cursor: pointer;
+  transition: all 0.15s var(--ease-out);
+}
+
+.svara-dock-btn:hover,
+.svara-dock-btn:focus-visible {
+  background: var(--pure-white);
+  color: var(--pure-black);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(255, 255, 255, 0.15);
+}
+
+.svara-dock-btn:active {
+  transform: scale(0.96);
+}
+
+.dock-icon {
+  font-size: 0.85rem;
+  line-height: 1;
+  margin-bottom: 0.2rem;
+}
+
+.dock-hi {
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.dock-en {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.svara-dock-btn:hover .dock-en,
+.svara-dock-btn:focus-visible .dock-en {
+  color: rgba(0, 0, 0, 0.7);
+}
+

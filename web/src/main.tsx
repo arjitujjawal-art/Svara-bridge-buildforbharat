@@ -21,6 +21,8 @@ import { CircularText } from "./CircularText";
 import { ShinyText } from "./ShinyText";
 import { ClickSpark } from "./ClickSpark";
 import { PhraseLibrary } from "./PhraseLibrary";
+import { DecksView } from "./DecksView";
+import { SosView } from "./SosView";
 import { ProfileView } from "./ProfileView";
 import { OnboardingModal } from "./OnboardingModal";
 import "./style.css";
@@ -363,6 +365,7 @@ function Patient() {
   const recorder = useRef<Recorder | null>(null);
   const work = useRef<AbortController | null>(null);
   const simulatedDesk = useRef<Relay | null>(null);
+  const standaloneRoom = useRef<Credentials | null>(null);
   const recordingOffer = useRef<Appointment | undefined>(undefined);
   const openOffer = room.state.appointment?.status === "open" ? room.state.appointment : undefined;
   useSwitch(scan, speed);
@@ -450,13 +453,13 @@ function Patient() {
   }
 
   async function recognise(workItem: AbortController, source: Promise<Blob>, offered?: Appointment, followup?: Draft | null) {
-    if (!room.credentials) return;
     setPhase("processing");
     const turnId = crypto.randomUUID();
     try {
+      const creds = room.credentials || (standaloneRoom.current ??= await createRoom());
       const audio = await source;
       workItem.signal.throwIfAborted();
-      const result = await transcribe(room.credentials, turnId, 1, audio, workItem.signal);
+      const result = await transcribe(creds, turnId, 1, audio, workItem.signal);
       workItem.signal.throwIfAborted();
       if (result.turn_id !== turnId || result.revision !== 1) {
         throw new Error("Recognition returned a different recording. Please retry your turn.");
@@ -533,14 +536,14 @@ function Patient() {
   const decision = draft && reviewDecision(draft, current);
   const approved = decision?.approved_text ?? "";
   const requested = decision?.requested_slot;
-  const reviewable = !!decision && phase === "idle" && room.ready;
+  const reviewable = !!decision && phase === "idle" && (room.ready || !room.credentials);
   const invite = new URL("/desk", location.href);
   if (room.credentials?.invite) invite.hash = new URLSearchParams({
     room: room.credentials.room_id, invite: room.credentials.invite,
   }).toString();
 
   async function readBack() {
-    if (!room.credentials || !draft || !reviewable) return;
+    if (!draft || !reviewable) return;
     const revision = draft.eventId;
     setPhase("playing");
     setNotice("");
@@ -555,7 +558,8 @@ function Patient() {
         job.signal.throwIfAborted();
         setPersonalClip({ event: revision, id });
       } else {
-        await playback.speak(room.credentials, approved);
+        const creds = room.credentials || (standaloneRoom.current ??= await createRoom());
+        await playback.speak(creds, approved);
       }
       setReadRevision(revision);
     } catch (error) {
@@ -570,22 +574,32 @@ function Patient() {
   }
 
   async function sendDraft() {
-    if (!draft || !decision || !reviewable || readRevision !== draft.eventId || !room.relay.current) return;
+    if (!draft || !decision || !reviewable || readRevision !== draft.eventId) return;
     setPhase("sending");
     try {
-      let renderId: string | undefined;
-      if (personal) {
-        if (!room.credentials || personalClip?.event !== draft.eventId) throw new Error("Listen to this revision in your personal voice first.");
-        renderId = personalClip.id;
-        await api(`/api/voice/attach?room_id=${room.credentials.room_id}`, {
-          method: "POST", headers: { ...voiceHeaders(room.credentials.token), "X-Voice-Token": voiceToken() },
-          body: JSON.stringify({ render_id: renderId, event_id: draft.eventId, turn_id: draft.turn_id, revision: draft.revision }),
-        });
+      if (room.relay.current && room.credentials) {
+        let renderId: string | undefined;
+        if (personal) {
+          if (!room.credentials || personalClip?.event !== draft.eventId) throw new Error("Listen to this revision in your personal voice first.");
+          renderId = personalClip.id;
+          await api(`/api/voice/attach?room_id=${room.credentials.room_id}`, {
+            method: "POST", headers: { ...voiceHeaders(room.credentials.token), "X-Voice-Token": voiceToken() },
+            body: JSON.stringify({ render_id: renderId, event_id: draft.eventId, turn_id: draft.turn_id, revision: draft.revision }),
+          });
+        }
+        await room.relay.current.send({ type: "patient.commit", ...decision, voice_render: renderId }, draft.eventId);
+        setNotice("Approved message sent.");
+      } else {
+        const creds = room.credentials || (standaloneRoom.current ??= await createRoom());
+        if (personal && personalClip) {
+          await playback.playRequest(`/api/voice/renders/${personalClip.id}`, { headers: voiceHeaders(voiceToken()) });
+        } else {
+          await playback.speak(creds, approved);
+        }
+        setNotice("Spoken aloud in room.");
       }
-      await room.relay.current.send({ type: "patient.commit", ...decision, voice_render: renderId }, draft.eventId);
       setDraft(null);
       setReadRevision(undefined);
-      setNotice("Approved message sent.");
     } catch (error) {
       setReadRevision(undefined);
       setNotice(errorMessage(error));
@@ -633,56 +647,50 @@ function Patient() {
 
         {notice && <p role="alert">{notice}</p>}
 
-        {/* Call Initiation Deck */}
-        {(!room.credentials || room.state.ended) && (
-          <SpotlightCard as="section" className="svara-hero-card" spotlightColor="rgba(255, 255, 255, 0.08)">
-            <h2>Whenever you're ready, I'm listening.</h2>
-            <p style={{ color: "var(--text-muted)", marginBottom: "1.25rem" }}>
-              Start an appointment negotiation or test the exchange independently with our simulated desk.
-            </p>
-            <div className="actions">
-              <Magnet>
-                <button data-scan className="primary" disabled={creating} onClick={() => void start(false)}>
-                  Call my clinic
-                </button>
-              </Magnet>
-              <Magnet>
-                <button data-scan disabled={creating} onClick={() => void start(true)}>
-                  Try a sample call
-                </button>
-              </Magnet>
-            </div>
-          </SpotlightCard>
-        )}
-
-        {room.credentials && !room.ready && !room.state.ended && (
-          <div className="actions">
-            <button data-scan onClick={room.reconnect}>Reconnect</button>
-            <button data-scan disabled={creating} onClick={() => void start(false)}>Start a new call</button>
+        {/* Instant Conversational Dock (Always accessible 1-tap AAC strip) */}
+        <section className="svara-quick-dock" aria-label="Instant Responses">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
+            <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", letterSpacing: "0.1em", fontWeight: 600 }}>
+              QUICK CONVERSATION · 1-TAP SPEAK
+            </span>
           </div>
-        )}
-
-        {/* Clinic Invite Bar */}
-        {room.ready && !room.state.desk_connected && !demo && (
-          <section>
-            <h2>Invite the clinic</h2>
-            <p>This single-use invite expires in 10 minutes. Share it with your clinic or open it on a separate laptop.</p>
-            <div className="actions">
-              <a className="button primary" href={invite.href} target="_blank" rel="noreferrer">Open clinic desk</a>
-              <button data-scan onClick={() => void navigator.clipboard?.writeText(invite.href)
-                .then(() => setNotice("Clinic invite copied.")).catch(error => setNotice(errorMessage(error)))}>
-                Copy desk invite
+          <div className="svara-dock-pills">
+            {[
+              { id: "q-yes", hi: "हाँ", en: "Yes", icon: "✓" },
+              { id: "q-no", hi: "नहीं", en: "No", icon: "✕" },
+              { id: "q-wait", hi: "रुकिए", en: "Wait", icon: "⏳" },
+              { id: "q-thanks", hi: "धन्यवाद", en: "Thanks", icon: "🙏" },
+              { id: "q-repeat", hi: "दोहराइए", en: "Repeat", icon: "🔁" },
+            ].map(pill => (
+              <button
+                key={pill.id}
+                type="button"
+                data-scan
+                onClick={() => {
+                  try {
+                    window.speechSynthesis.cancel();
+                    const u = new SpeechSynthesisUtterance(pill.hi);
+                    u.lang = "hi-IN";
+                    u.rate = 0.9;
+                    window.speechSynthesis.speak(u);
+                  } catch {}
+                  setNotice(`Spoken aloud: "${pill.hi}" (${pill.en})`);
+                  setTimeout(() => setNotice(""), 2500);
+                }}
+                className="svara-dock-btn"
+              >
+                <span className="dock-icon">{pill.icon}</span>
+                <span className="dock-hi">{pill.hi}</span>
+                <span className="dock-en">{pill.en}</span>
               </button>
-            </div>
-          </section>
-        )}
-
-        <AppointmentStatus room={room} />
+            ))}
+          </div>
+        </section>
 
         {/* Live Audio Interaction Section with Endel VoiceVisual */}
-        {room.ready && room.state.desk_connected && (
+        {((room.ready && room.state.desk_connected) || (!room.credentials || room.state.ended)) && (
           <section style={{ textAlign: "center", background: "transparent", border: "none", padding: "0" }}>
-            <h2>Your turn</h2>
+            <h2>{room.credentials && !room.state.ended ? "Your turn" : "Live Speech Assistant"}</h2>
             
             {/* The Signature Endel-Inspired VoiceVisual Component */}
             <VoiceVisual
@@ -774,6 +782,52 @@ function Patient() {
             </div>
           </section>
         )}
+
+        {/* Call Initiation Deck */}
+        {(!room.credentials || room.state.ended) && (
+          <SpotlightCard as="section" className="svara-hero-card" spotlightColor="rgba(255, 255, 255, 0.08)" style={{ marginTop: "1.5rem" }}>
+            <h2>Whenever you're ready, I'm listening.</h2>
+            <p style={{ color: "var(--text-muted)", marginBottom: "1.25rem" }}>
+              Start an appointment negotiation or test the exchange independently with our simulated desk.
+            </p>
+            <div className="actions">
+              <Magnet>
+                <button data-scan className="primary" disabled={creating} onClick={() => void start(false)}>
+                  Call my clinic
+                </button>
+              </Magnet>
+              <Magnet>
+                <button data-scan disabled={creating} onClick={() => void start(true)}>
+                  Try a sample call
+                </button>
+              </Magnet>
+            </div>
+          </SpotlightCard>
+        )}
+
+        {room.credentials && !room.ready && !room.state.ended && (
+          <div className="actions">
+            <button data-scan onClick={room.reconnect}>Reconnect</button>
+            <button data-scan disabled={creating} onClick={() => void start(false)}>Start a new call</button>
+          </div>
+        )}
+
+        {/* Clinic Invite Bar */}
+        {room.ready && !room.state.desk_connected && !demo && (
+          <section>
+            <h2>Invite the clinic</h2>
+            <p>This single-use invite expires in 10 minutes. Share it with your clinic or open it on a separate laptop.</p>
+            <div className="actions">
+              <a className="button primary" href={invite.href} target="_blank" rel="noreferrer">Open clinic desk</a>
+              <button data-scan onClick={() => void navigator.clipboard?.writeText(invite.href)
+                .then(() => setNotice("Clinic invite copied.")).catch(error => setNotice(errorMessage(error)))}>
+                Copy desk invite
+              </button>
+            </div>
+          </section>
+        )}
+
+        <AppointmentStatus room={room} />
 
         {/* Private Review Section */}
         {draft && (
@@ -1127,7 +1181,8 @@ function Lab() {
 function App() {
   let content = <Patient />;
   if (location.pathname === "/voice") content = <VoiceStudio />;
-  else if (location.pathname === "/phrases") content = <PhraseLibrary />;
+  else if (location.pathname === "/decks" || location.pathname === "/phrases") content = <DecksView />;
+  else if (location.pathname === "/sos") content = <SosView />;
   else if (location.pathname === "/profile") content = <ProfileView />;
   else if (location.pathname === "/desk") content = <Desk />;
   else if (location.pathname === "/lab") content = <Lab />;

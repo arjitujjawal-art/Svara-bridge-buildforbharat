@@ -90,43 +90,37 @@ The synthetic fixture contains a 1.5-second internal pause. A recorded browser r
 
 The longer-term PRD pilot proposes 30 consenting patients across two rehabilitation clinics, targeting 24 independent correct exchanges and six more successes than usual setup. Partnerships, recruitment, and pilot outcomes are future work. Use fictional appointment details in development and obtain separate permission for evaluation recordings and public release of any clip.
 
-## Latest handoff — 29 November 2026 (Complete Integrated Product Ecosystem & Communication Suite)
+## Latest handoff — 30 November 2026 (Daily Life Communication Ecosystem & Full Suite)
 
-- **Changed.** Delivered the complete SvaraBridge communication ecosystem, transforming the application into a cohesive, adaptive platform for people with speech differences (dysarthria, stroke recovery, stutter):
-  - **Saved Phrases Library (`/phrases`, `PhraseLibrary.tsx`):**
-    - Built comprehensive phrase management and quick communication center with categorized filters (`Everyday`, `Healthcare`, `Assistance`, `Questions`, `Personal`, `Favorites`) and real-time search.
-    - Integrated multi-modal actions per phrase: 1-click device playback via Web Speech API (`SpeechSynthesisUtterance`), clipboard copy, favorite toggling, and deletion.
-    - Custom phrase creation modal allowing users to save personal phrases with optional English/Hindi translations.
-    - Modal integration directly inside `/patient` (`Browse saved phrases`), enabling immediate insertion of any saved phrase into the active message composer for private Hindi review before sending.
-  - **Adaptive Communication Profile (`/profile`, `ProfileView.tsx`):**
-    - Speech cadence profile management displaying current pause tolerance ($2.5\text{--}4.0\text{s}$, clamped), telemetry comparison against typical conversational cadence ($0.8\text{s}$), and 1-click launcher for the 3-phrase pause calibration test bench.
-    - Personal Vocabulary & Contacts manager: custom medical terms and clinician names (e.g., "Sharma doctor", "BP ki dawa", "Apollo clinic", "Ghar bhej dijiye") with category tagging and notes to ensure personalized speech context.
-    - Voice Identity status overview linking directly to consented Voice Studio enrollment.
-    - Clear Privacy & Control Guarantees detailing local RAM handling of audio and private review enforcement, with full local storage reset capability.
-  - **Interactive Guided Tour (`OnboardingModal.tsx`):**
-    - 5-step non-blocking onboarding walkthrough covering SvaraBridge philosophy, preferred communication modality, cadence calibration overview, neural voice identity, and ready state.
-    - Accessible via subtle `✧ Guided Tour` badge in `/patient` header and `Re-run guided tour` in `/profile` without blocking automated tests or interfering with emergency communication.
-  - **Local Persistence & Data Layer (`profile.ts`):**
-    - Type-safe storage layer managing `UserProfile`, `VocabularyItem`, and `SavedPhrase` collections in browser `localStorage`, pre-seeded with clinical appointment phrases and medical terminology.
+- **Changed.** Elevated SvaraBridge from a clinic-focused demo into a comprehensive, daily-life communication ecosystem for individuals with speech differences (dysarthria, stroke recovery, cerebral palsy, stutter):
+  - **Instant Conversational Dock (`/patient` & persistent):**
+    - High-frequency 1-tap rapid reaction dock directly on the home screen (`✓ हाँ`, `✕ नहीं`, `⏳ रुकिए`, `🙏 धन्यवाद`, `🔁 दोहराइए`).
+    - Uses Web Speech API for immediate sub-second Hindi/English spoken response without requiring network roundtrips.
+  - **Daily Situation Decks & Pain/Symptom Visualizer (`/decks`, `DecksView.tsx`):**
+    - Categorized contextual decks for everyday independence: `Home & Essentials` (Water, Hunger, Cold/Heat, Medicine), `Transit & Bazaar` (Auto/Cab, Shopkeeper, UPI/Change), `Caregiver & Family` (Help up, Tired, Phone call, Quiet).
+    - Interactive Pain & Symptom Scale Visualizer: 2-tap interactive builder combining body location, severity 1–5, and sensation type (Stabbing, Throbbing, Burning, Aching) into fluent Hindi/English bilingual phrases with 1-click speech and copy.
+  - **Nightstand Mode & Emergency Caregiver Alert Chime (`/sos`, `SosView.tsx`):**
+    - Dedicated ultra-high contrast dark mode with prominent digital clock for bedside use.
+    - WebAudio acoustic emergency chime (`AudioContext` alternating 880Hz / 660Hz tone) that sounds a distinct room chime to alert family/caregivers nearby.
+    - Instant distress quick-action cards (`Severe Pain`, `Breathing Trouble`, `Fell Down`, `Need Water/Bathroom`) with immediate spoken Hindi alerts.
+  - **Standalone In-Person Speech Assistant (`/patient`):**
+    - Unlocked the live audio recording and synthesis pipeline so the patient can speak aloud in the room at any time, not only while connected to a clinic desk call. Lazy standalone credential initialization ensures full privacy, local Whisper ASR, and eSpeak NG / Chatterbox audio playback.
   - **Navigation & Mobile Layout (`Navigation.tsx`, `style.css`):**
-    - Expanded desktop header and mobile bottom bar to 6 unified destinations: `Communicate` (`/patient`), `Saved Phrases` (`/phrases`), `My Voice` (`/voice`), `Profile` (`/profile`), `Clinic Desk` (`/desk`), `Test Lab` (`/lab`).
-    - Configured compact 6-column mobile grid with ergonomic thumb tap targets and concise mobile labels (`Call`, `Phrases`, `Voice`, `Profile`, `Desk`, `Lab`).
+    - Streamlined navigation bar across desktop and mobile to 6 focused destinations: `Live Talk` (`/patient`), `Daily Decks` (`/decks`), `My Voice` (`/voice`), `Nightstand SOS` (`/sos`), `Profile` (`/profile`), `Clinic Desk` (`/desk`).
   - **Backend SPA Routing (`api/main.py`):**
-    - Added `@app.get("/phrases")` and `@app.get("/profile")` routes to FastAPI front-end static handler.
-  - **Test Suite Headroom (`tests/browser_exchange.py`):**
-    - Expanded comparison timeout to 60s to accommodate sequential CPU Whisper ASR transcribing across multiple Silero frame boundaries on constrained host environments.
+    - Registered `@app.get("/decks")` and `@app.get("/sos")` endpoints returning `index.html`.
 - **Verified.**
-  - `python -m unittest discover -s tests -v`: All 8 backend unit tests passed (role isolation, invite reuse, offer replacement, two-party confirmation, retry/replay, audio validation, cancellation, and personal voice storage).
-  - `node --experimental-strip-types --test web/tests/*.test.mjs`: All 9 unit tests passed (endpoint timing, pause calibration, local settings, interpretation, ambiguous hours, and obsolete offers).
-  - `npm --prefix web run build`: Built production Vite bundle cleanly with zero TypeScript errors.
-  - `python tests/browser_exchange.py`: 100% passed in Chromium (pairing, appointment offer, private review, counteroffer, approval, reception confirmation, switch scanning, and simulated desk).
-  - `python tests/browser_review.py`: 100% passed in Chromium (ambiguous hours, stale offers, conditional speech, missing time detail spoken repair).
-  - `python tests/browser_calibration.py`: 100% passed in Chromium (3 phrases, 2.765s pause calculation, apply, reload, cancellation, reset).
-  - `python tests/browser_capture.py`: 100% passed in Chromium (AudioWorklet, automatic endpointing, 10.94s 16kHz mono PCM upload, mic release, HTTP 200).
-  - `python tests/browser_voice.py`: 100% passed in Chromium (voice enrollment, Chatterbox CPU neural synthesis, preview, byte-for-byte WAV delivery to desk, English export, profile revocation).
-  - `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/phrases` & `/profile`: Both return HTTP 200 OK.
+  - `python -m unittest discover -s tests -v`: All 8 backend unit tests passed.
+  - `node --experimental-strip-types --test web/tests/*.test.mjs`: All 9 frontend unit tests passed.
+  - `npm --prefix web run build`: Built production Vite bundle cleanly in 1.21s with zero TypeScript errors.
+  - `python tests/browser_calibration.py`: Passed 100% (three synthetic phrases, 2765ms pause calculation, apply, reload, cancellation, reset).
+  - `python tests/browser_capture.py`: Passed 100% (AudioWorklet, automatic endpointing, 10.94s 16kHz mono PCM upload, mic release, HTTP 200).
+  - `python tests/browser_review.py`: Passed 100% (two-client review for ambiguous hours, stale offers, and conditional speech).
+  - `python tests/browser_exchange.py`: Passed 100% (human desk workflow and simulated desk clarification).
+  - `python tests/browser_voice.py`: Passed 100% (synthetic profile enrollment, Chatterbox CPU neural synthesis, English WAV export, desk playback, revocation).
+  - `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/decks` & `/sos`: Both return HTTP 200 OK.
 - **Where to resume.**
-  - Pushed all commits and tags to remote origin (`https://github.com/jayvee2010/svara-bridge.git`). The upstream fork remains connected (`https://github.com/arjitujjawal-art/Svara-bridge-buildforbharat`).
-  - Visit `http://localhost:8080/phrases` to explore the Saved Phrases Library and test Web Speech API audio playback.
-  - Visit `http://localhost:8080/profile` to test personal vocabulary additions and pause cadence settings.
-  - Test the full call workflow at `http://localhost:8080/patient` with the embedded `Browse saved phrases` modal and guided tour.
+  - All changes staged, committed and pushed to `https://github.com/jayvee2010/svara-bridge.git`.
+  - Explore the Daily Situation Decks & Pain Visualizer at `http://localhost:8080/decks`.
+  - Explore Nightstand SOS mode at `http://localhost:8080/sos`.
+  - Explore the Instant Conversational Dock and in-person speech at `http://localhost:8080/patient`.

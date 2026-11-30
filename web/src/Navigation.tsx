@@ -3,12 +3,12 @@ import { ShinyText } from "./ShinyText";
 
 export function Navigation({ activeRoute }: { activeRoute: string }) {
   const routes = [
-    { path: "/patient", label: "Communicate", mobileLabel: "Call", icon: "◎" },
-    { path: "/phrases", label: "Saved Phrases", mobileLabel: "Phrases", icon: "▤" },
+    { path: "/patient", label: "Live Talk", mobileLabel: "Talk", icon: "◎" },
+    { path: "/decks", label: "Daily Decks", mobileLabel: "Decks", icon: "▤" },
     { path: "/voice", label: "My Voice", mobileLabel: "Voice", icon: "◌" },
+    { path: "/sos", label: "Nightstand SOS", mobileLabel: "SOS", icon: "▲" },
     { path: "/profile", label: "Profile", mobileLabel: "Profile", icon: "◈" },
-    { path: "/desk", label: "Clinic Desk", mobileLabel: "Desk", icon: "▢" },
-    { path: "/lab", label: "Test Lab", mobileLabel: "Lab", icon: "◇" },
+    { path: "/desk", label: "Clinic Desk", mobileLabel: "Clinic", icon: "▢" },
   ];
 
   return (
@@ -31,7 +31,9 @@ export function Navigation({ activeRoute }: { activeRoute: string }) {
           <nav className="svara-nav-desktop" aria-label="Main Navigation">
             {routes.map(item => {
               const isActive =
-                activeRoute === item.path || (item.path === "/patient" && activeRoute === "/");
+                activeRoute === item.path ||
+                (item.path === "/patient" && (activeRoute === "/" || activeRoute === "")) ||
+                (item.path === "/decks" && activeRoute === "/phrases");
               return (
                 <a
                   key={item.path}
@@ -53,7 +55,9 @@ export function Navigation({ activeRoute }: { activeRoute: string }) {
         <div className="svara-mobile-bar">
           {routes.map(item => {
             const isActive =
-              activeRoute === item.path || (item.path === "/patient" && activeRoute === "/");
+              activeRoute === item.path ||
+              (item.path === "/patient" && (activeRoute === "/" || activeRoute === "")) ||
+              (item.path === "/decks" && activeRoute === "/phrases");
             return (
               <a
                 key={item.path}

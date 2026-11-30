@@ -258,8 +258,10 @@ def create_app() -> FastAPI:
 
     @app.get("/")
     @app.get("/patient")
+    @app.get("/decks")
     @app.get("/phrases")
     @app.get("/voice")
+    @app.get("/sos")
     @app.get("/profile")
     @app.get("/desk")
     @app.get("/lab")
