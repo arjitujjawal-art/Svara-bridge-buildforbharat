@@ -7,3 +7,7 @@ web/dist/
 .env
 *.wav
 *.bin
+voice/models/
+voice/profiles/
+.audit_shots/
+

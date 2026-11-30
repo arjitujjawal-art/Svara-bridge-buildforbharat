@@ -51,12 +51,15 @@ class Room:
     created: float = field(default_factory=time.monotonic)
     touched: float = field(default_factory=time.monotonic)
     seq: int = 0
+    turn_seq: int = 0
+    last_turn_id: UUID | None = None
     ended: bool = False
     appointment: Appointment | None = None
     events: deque = field(default_factory=lambda: deque(maxlen=MAX_HISTORY))
     messages: dict = field(default_factory=dict)
     commands: dict = field(default_factory=dict)
     revisions: dict = field(default_factory=dict)
+    turn_seqs: dict = field(default_factory=dict)
     changed: asyncio.Condition = field(default_factory=asyncio.Condition)
     speech_jobs: set = field(default_factory=set)
     pending_voice: tuple | None = None
@@ -64,6 +67,13 @@ class Room:
 
     def expired(self) -> bool:
         return time.monotonic() >= self.touched + ROOM_IDLE
+
+    def resolve_cursor(self, after: int | None, last_turn_id: UUID | None) -> int | None:
+        if after is not None:
+            return after
+        if last_turn_id is not None:
+            return self.turn_seqs.get(last_turn_id)
+        return None
 
     def emit(self, event_type: str, **data) -> dict:
         self.seq += 1
@@ -84,6 +94,8 @@ class Room:
         return {
             "type": "room.snapshot",
             "seq": self.seq,
+            "turn_seq": self.turn_seq,
+            "last_turn_id": str(self.last_turn_id) if self.last_turn_id else None,
             "desk_connected": self.desk_key is not None,
             "ended": self.ended,
             "appointment": self.appointment.snapshot() if self.appointment else None,
@@ -131,6 +143,8 @@ class Room:
             self.events.clear()
             self.commands.clear()
             self.revisions.clear()
+            self.turn_seqs.clear()
+            self.last_turn_id = None
             self.pending_voice = None
             self.appointment = None
             event = self.emit("room.ended", sender=role)
@@ -178,13 +192,19 @@ class Room:
 
         self.pending_voice = None
         self.revisions[action.turn_id] = action.revision
-        return self.emit(
+        self.turn_seq += 1
+        self.last_turn_id = action.turn_id
+        event = self.emit(
             "patient.message",
             sender="patient",
             message_id=str(action.event_id),
+            turn_id=str(action.turn_id),
+            turn_seq=self.turn_seq,
             decision=action.model_dump(mode="json", exclude={"event_id", "type"}),
             appointment=self.appointment.snapshot() if self.appointment else None,
         )
+        self.turn_seqs[action.turn_id] = event["seq"]
+        return event
 
     def receipt(self, role: Role, action: Receipt) -> dict:
         message_id = str(action.message_id)

@@ -18,6 +18,8 @@ export const DecryptedText: React.FC<DecryptedTextProps> = ({
   characters = '0123456789_/+*#~$%&=',
   animateOnMount = true,
   className = '',
+  style = {},
+  onMouseEnter,
   ...props
 }) => {
   const [displayText, setDisplayText] = useState<string>(text);
@@ -25,6 +27,12 @@ export const DecryptedText: React.FC<DecryptedTextProps> = ({
   const timerRef = useRef<number | null>(null);
 
   const startDecryption = () => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setDisplayText(text);
+      setIsAnimating(false);
+      return;
+    }
+
     if (timerRef.current) clearInterval(timerRef.current);
     setIsAnimating(true);
 
@@ -33,7 +41,7 @@ export const DecryptedText: React.FC<DecryptedTextProps> = ({
     const totalLength = target.length;
 
     timerRef.current = window.setInterval(() => {
-      let resolvedCount = sequential ? Math.floor(iteration / 2) : 0;
+      const resolvedCount = sequential ? Math.floor(iteration / 2) : 0;
       let currentResult = '';
 
       for (let i = 0; i < totalLength; i++) {
@@ -64,10 +72,11 @@ export const DecryptedText: React.FC<DecryptedTextProps> = ({
   };
 
   useEffect(() => {
-    if (animateOnMount) {
+    if (animateOnMount && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       startDecryption();
     } else {
       setDisplayText(text);
+      setIsAnimating(false);
     }
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -76,12 +85,19 @@ export const DecryptedText: React.FC<DecryptedTextProps> = ({
 
   return (
     <span
-      className={`decrypted-text ${className} ${isAnimating ? 'animating' : ''}`}
-      onMouseEnter={() => {
+      className={`decrypted-text ${className} ${isAnimating ? 'animating' : ''}`.trim()}
+      onMouseEnter={(e) => {
         if (!isAnimating) startDecryption();
+        onMouseEnter?.(e);
       }}
       aria-label={text}
-      style={{ display: 'inline-block', fontVariantNumeric: 'tabular-nums' }}
+      style={{
+        display: 'inline-block',
+        fontVariantNumeric: 'tabular-nums lining-nums',
+        color: isAnimating ? '#16ABA9' : 'inherit',
+        transition: 'color 180ms cubic-bezier(0.16, 1, 0.3, 1)',
+        ...style,
+      }}
       {...props}
     >
       {displayText}

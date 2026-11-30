@@ -1,73 +1,99 @@
-import { DecryptedText } from "./DecryptedText";
-import { ShinyText } from "./ShinyText";
+import { Fragment } from "react";
+import { LiquidGlassDefs } from "./LiquidGlassDefs";
 
 export function Navigation({ activeRoute }: { activeRoute: string }) {
   const routes = [
-    { path: "/patient", label: "Live Talk", mobileLabel: "Talk", icon: "◎" },
-    { path: "/decks", label: "Daily Decks", mobileLabel: "Decks", icon: "▤" },
+    { path: "/patient", label: "Communicate", mobileLabel: "Talk", icon: "◎" },
+    { path: "/phrases", label: "Phrases", mobileLabel: "Phrases", icon: "▤" },
+    { path: "/decks", label: "Decks", mobileLabel: "Decks", icon: "◫" },
     { path: "/voice", label: "My Voice", mobileLabel: "Voice", icon: "◌" },
-    { path: "/sos", label: "Nightstand SOS", mobileLabel: "SOS", icon: "▲" },
     { path: "/profile", label: "Profile", mobileLabel: "Profile", icon: "◈" },
-    { path: "/desk", label: "Clinic Desk", mobileLabel: "Clinic", icon: "▢" },
+    { path: "/desk", label: "Clinic Desk", mobileLabel: "Desk", icon: "▢" },
+    { path: "/lab", label: "Test Lab", mobileLabel: "Lab", icon: "◇" },
   ];
+
+  const sosActive = activeRoute === "/sos";
 
   return (
     <>
-      {/* Desktop Header Navigation */}
       <header className="svara-top-nav">
-        <div className="svara-nav-inner">
-          <div className="svara-brand-zone">
-            <a href="/patient" className="svara-logo-link">
-              <span className="svara-logo-dot"></span>
-              <span className="svara-logo-text">
-                <ShinyText speed={5}>SvaraBridge</ShinyText>
-              </span>
-            </a>
-            <span className="svara-tagline font-mono">
-              <DecryptedText text="ENDEL-INSPIRED AUDIO SUITE" speed={35} maxIterations={5} />
+        <LiquidGlassDefs />
+        <div className="svara-nav-shell">
+          <a href="/patient" className="svara-brand-emblem" aria-label="SvaraBridge Home">
+            <span className="svara-brand-marks" aria-hidden="true">
+              <span className="svara-mark-square" />
+              <span className="svara-mark-circle" />
             </span>
-          </div>
+            <span className="svara-brand-stack">
+              <span className="svara-brand-name">SVARA</span>
+              <span className="svara-brand-sub">BRIDGE</span>
+            </span>
+          </a>
 
-          <nav className="svara-nav-desktop" aria-label="Main Navigation">
-            {routes.map(item => {
-              const isActive =
-                activeRoute === item.path ||
-                (item.path === "/patient" && (activeRoute === "/" || activeRoute === "")) ||
-                (item.path === "/decks" && activeRoute === "/phrases");
-              return (
-                <a
-                  key={item.path}
-                  href={item.path}
-                  data-scan
-                  className={`svara-desktop-link ${isActive ? "active" : ""}`}
-                >
-                  <span>{item.icon}</span>
-                  {item.label}
-                </a>
-              );
-            })}
-          </nav>
+          <div className="svara-nav-cluster">
+            <nav className="svara-nav-desktop svara-connected-capsule" aria-label="Main Navigation">
+              {routes.map((r, index) => {
+                const isActive =
+                  activeRoute === r.path || (r.path === "/patient" && (activeRoute === "/" || activeRoute === ""));
+                return (
+                  <Fragment key={r.path}>
+                    {index > 0 && <span className="svara-capsule-bridge" aria-hidden="true" />}
+                    <a
+                      href={r.path}
+                      data-scan
+                      className={`svara-capsule-link ${isActive ? "active" : ""}`}
+                      aria-current={isActive ? "page" : undefined}
+                    >
+                      <span className="svara-dock-icon" aria-hidden="true">
+                        {r.icon}
+                      </span>
+                      <span>{r.label}</span>
+                    </a>
+                  </Fragment>
+                );
+              })}
+            </nav>
+
+            <a
+              href="/sos"
+              data-scan
+              className={`svara-coral-nav-cta ${sosActive ? "active" : ""}`}
+              aria-current={sosActive ? "page" : undefined}
+            >
+              <span className="svara-kicker-dot" aria-hidden="true" />
+              <span>SOS</span>
+            </a>
+          </div>
         </div>
       </header>
 
-      {/* Mobile Bottom Navigation Bar (Endel-Style Minimalist Thumb Bar) */}
-      <nav className="svara-mobile-nav" aria-label="Mobile Navigation">
+      <nav className="svara-mobile-nav svara-liquid-glass" aria-label="Mobile Navigation">
         <div className="svara-mobile-bar">
-          {routes.map(item => {
+          {[
+            { path: "/patient", mobileLabel: "Talk", icon: "◎" },
+            { path: "/phrases", mobileLabel: "Phrases", icon: "▤" },
+            { path: "/decks", mobileLabel: "Decks", icon: "◫" },
+            { path: "/voice", mobileLabel: "Voice", icon: "◌" },
+            { path: "/sos", mobileLabel: "SOS", icon: "▲" },
+            { path: "/profile", mobileLabel: "Profile", icon: "◈" },
+            { path: "/desk", mobileLabel: "Desk", icon: "▢" },
+            { path: "/lab", mobileLabel: "Lab", icon: "◇" },
+          ].map(r => {
             const isActive =
-              activeRoute === item.path ||
-              (item.path === "/patient" && (activeRoute === "/" || activeRoute === "")) ||
-              (item.path === "/decks" && activeRoute === "/phrases");
+              activeRoute === r.path || (r.path === "/patient" && (activeRoute === "/" || activeRoute === ""));
+            const isSos = r.path === "/sos";
             return (
               <a
-                key={item.path}
-                href={item.path}
+                key={r.path}
+                href={r.path}
                 data-scan
-                className={`svara-mobile-tab ${isActive ? "active" : ""}`}
+                className={`svara-mobile-tab ${isActive ? "active" : ""} ${isSos ? "is-sos" : ""}`.trim()}
                 aria-current={isActive ? "page" : undefined}
               >
-                <span className="svara-tab-icon">{item.icon}</span>
-                <span className="svara-tab-label">{item.mobileLabel}</span>
+                <span className="svara-tab-icon" aria-hidden="true">
+                  {r.icon}
+                </span>
+                <span className="svara-tab-label">{r.mobileLabel}</span>
               </a>
             );
           })}

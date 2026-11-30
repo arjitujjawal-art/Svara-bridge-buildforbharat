@@ -1,4 +1,5 @@
 import { REFERENCE_MONDAY, slot, speakSlot } from "./clinic.ts";
+import type { LexiconMatch } from "./lexicon";
 import type { Appointment, Decision } from "./relay";
 
 const weekdays = [
@@ -88,6 +89,7 @@ export type Draft = {
   turn_id: string; eventId: string; revision: number; raw: string; text: string;
   intent: Decision["intent"]; offerId?: string; date: string; time: string;
   hours: number[]; hour: number | null; period: Period;
+  mappedFrom?: LexiconMatch[]; lexiconReverted?: boolean;
 };
 
 export function candidate(raw: string, offer?: Appointment): Draft {

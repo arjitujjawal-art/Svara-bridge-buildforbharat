@@ -6,20 +6,37 @@ import {
   togglePhraseFavorite,
   deleteSavedPhrase,
 } from "./profile";
+import { speakQuickText } from "./audio";
 import { SpotlightCard } from "./SpotlightCard";
 import { Magnet } from "./Magnet";
 import { ShinyText } from "./ShinyText";
-import { DecryptedText } from "./DecryptedText";
 import { Navigation } from "./Navigation";
+import { Footer } from "./Footer";
+import type { PlaybackGate } from "./playbackGate";
 
 interface PhraseLibraryProps {
   onSelectPhrase?: (text: string) => void;
   standalone?: boolean;
+  gate?: PlaybackGate;
 }
+
+const categoryBadgeStyle: React.CSSProperties = {
+  display: "inline-block",
+  fontSize: "0.68rem",
+  fontWeight: 700,
+  color: "var(--emerald-deep)",
+  background: "var(--ice-mint)",
+  border: "1px solid var(--border-strong)",
+  borderRadius: "9999px",
+  padding: "0.2rem 0.65rem",
+  textTransform: "uppercase",
+  letterSpacing: "0.08em",
+};
 
 export const PhraseLibrary: React.FC<PhraseLibraryProps> = ({
   onSelectPhrase,
   standalone = true,
+  gate,
 }) => {
   const [phrases, setPhrases] = useState<SavedPhrase[]>(() => readSavedPhrases());
   const [search, setSearch] = useState("");
@@ -30,6 +47,7 @@ export const PhraseLibrary: React.FC<PhraseLibraryProps> = ({
   const [showAdd, setShowAdd] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [errorNotice, setErrorNotice] = useState("");
 
   const categories = ["All", "Favorites", "Everyday", "Healthcare", "Assistance", "Questions", "Personal"];
 
@@ -43,22 +61,17 @@ export const PhraseLibrary: React.FC<PhraseLibraryProps> = ({
     return phrase.category === category;
   });
 
-  const handleSpeak = (phrase: SavedPhrase) => {
+  const handleSpeak = async (phrase: SavedPhrase) => {
+    setErrorNotice("");
     setSpeakingId(phrase.id);
     try {
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(phrase.text);
-        utterance.lang = "hi-IN";
-        utterance.rate = 0.9;
-        utterance.onend = () => setSpeakingId(null);
-        utterance.onerror = () => setSpeakingId(null);
-        window.speechSynthesis.speak(utterance);
-      } else {
-        setSpeakingId(null);
+      await speakQuickText(phrase.text, { gate });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        setErrorNotice(error instanceof Error ? error.message : "Could not speak this phrase aloud.");
       }
-    } catch {
-      setSpeakingId(null);
+    } finally {
+      setSpeakingId(current => (current === phrase.id ? null : current));
     }
   };
 
@@ -75,59 +88,50 @@ export const PhraseLibrary: React.FC<PhraseLibraryProps> = ({
   };
 
   const handleToggleFavorite = (id: string) => {
-    const updated = togglePhraseFavorite(id);
-    setPhrases(updated);
+    setPhrases(togglePhraseFavorite(id));
   };
 
   const handleDelete = (id: string) => {
-    const updated = deleteSavedPhrase(id);
-    setPhrases(updated);
+    setPhrases(deleteSavedPhrase(id));
     setNotice("Phrase removed.");
     setTimeout(() => setNotice(""), 3000);
   };
 
   const content = (
     <main>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem", marginBottom: "1.5rem" }}>
+      <div className="svara-page-header">
         <div>
-          <p className="font-editorial" style={{ fontSize: "1.4rem", fontStyle: "italic", color: "var(--text-secondary)", margin: 0 }}>
-            Quick communication library
-          </p>
-          <h1 style={{ margin: "0.25rem 0 0" }}>
-            <ShinyText speed={5}>Saved Phrases</ShinyText>
+          <div className="svara-kicker-row">
+            <span className="svara-kicker-dot" aria-hidden="true" />
+            <span className="font-mono svara-kicker-label">QUICK COMMUNICATION LIBRARY</span>
+          </div>
+          <h1>
+            <ShinyText>Saved Phrases</ShinyText>
           </h1>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", margin: "0.25rem 0 0" }}>
-            Tap any phrase to speak it aloud, insert into a conversation, or use with a single switch.
+          <p style={{ margin: 0, maxWidth: "38rem" }}>
+            Tap any phrase to speak it aloud through the playback gate, insert into Private Review, or select with a single switch.
           </p>
         </div>
 
         <Magnet>
           <button
+            type="button"
             className="primary"
+            data-scan
             onClick={() => setShowAdd(!showAdd)}
-            style={{ minHeight: "44px" }}
           >
             {showAdd ? "Close form" : "+ Add phrase"}
           </button>
         </Magnet>
       </div>
 
-      {notice && <p role="status" style={{ color: "var(--status-success)", fontWeight: 500 }}>{notice}</p>}
+      {notice && <p role="status" style={{ color: "var(--status-success)", fontWeight: 600 }}>{notice}</p>}
+      {errorNotice && <p role="alert">{errorNotice}</p>}
 
-      {/* Add Custom Phrase Form */}
       {showAdd && (
-        <SpotlightCard
-          spotlightColor="rgba(255, 255, 255, 0.12)"
-          style={{
-            background: "var(--surface-elevated)",
-            border: "1px solid var(--border-strong)",
-            borderRadius: "18px",
-            padding: "1.5rem",
-            marginBottom: "1.5rem",
-          }}
-        >
-          <h2 style={{ fontSize: "1.2rem", margin: "0 0 1rem" }}>Create a personal phrase</h2>
-          <form onSubmit={handleAdd} style={{ display: "grid", gap: "1rem" }}>
+        <SpotlightCard bracket style={{ background: "var(--porcelain)", padding: "1.5rem" }}>
+          <h2 style={{ margin: "0 0 1rem" }}>Create a personal phrase</h2>
+          <form onSubmit={handleAdd}>
             <label>
               Phrase in Hindi, Hinglish, or English
               <input
@@ -142,10 +146,7 @@ export const PhraseLibrary: React.FC<PhraseLibraryProps> = ({
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem" }}>
               <label>
                 Category
-                <select
-                  value={newCategory}
-                  onChange={e => setNewCategory(e.target.value as any)}
-                >
+                <select value={newCategory} onChange={e => setNewCategory(e.target.value as any)}>
                   <option value="Everyday">Everyday</option>
                   <option value="Healthcare">Healthcare</option>
                   <option value="Assistance">Assistance</option>
@@ -165,7 +166,7 @@ export const PhraseLibrary: React.FC<PhraseLibraryProps> = ({
               </label>
             </div>
 
-            <div className="actions" style={{ marginTop: "0.5rem" }}>
+            <div className="actions">
               <Magnet>
                 <button type="submit" className="primary">Save to library</button>
               </Magnet>
@@ -175,29 +176,23 @@ export const PhraseLibrary: React.FC<PhraseLibraryProps> = ({
         </SpotlightCard>
       )}
 
-      {/* Search & Category Filter Bar */}
-      <div style={{ display: "grid", gap: "1rem", marginBottom: "1.5rem" }}>
+      <div style={{ display: "grid", gap: "0.9rem" }}>
         <input
           type="search"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search phrases or English translations…"
+          placeholder="Search Hindi phrases or English translations…"
           aria-label="Search phrases"
         />
 
-        <div style={{ display: "flex", gap: "0.5rem", overflowX: "auto", paddingBottom: "0.25rem" }}>
+        <div className="svara-segmented">
           {categories.map(cat => (
             <button
               key={cat}
+              type="button"
               onClick={() => setCategory(cat)}
-              className={category === cat ? "primary" : ""}
-              style={{
-                fontSize: "0.8rem",
-                padding: "0.4rem 0.9rem",
-                borderRadius: "9999px",
-                whiteSpace: "nowrap",
-                border: category === cat ? "1px solid var(--pure-white)" : "1px solid var(--border-subtle)",
-              }}
+              aria-pressed={category === cat}
+              className={`svara-segmented-tab ${category === cat ? "is-active" : ""}`.trim()}
             >
               {cat}
             </button>
@@ -205,108 +200,100 @@ export const PhraseLibrary: React.FC<PhraseLibraryProps> = ({
         </div>
       </div>
 
-      {/* Phrases Grid */}
-      <div style={{ display: "grid", gap: "0.85rem" }}>
+      <div className="svara-bento-grid">
         {filtered.length === 0 ? (
-          <p style={{ color: "var(--text-muted)", textAlign: "center", padding: "2rem 0" }}>
+          <p style={{ gridColumn: "1 / -1", color: "var(--text-muted)", textAlign: "center", padding: "2rem 0" }}>
             No phrases found in this category.
           </p>
         ) : (
-          filtered.map(phrase => (
-            <SpotlightCard
-              key={phrase.id}
-              spotlightColor="rgba(255, 255, 255, 0.09)"
-              style={{
-                background: "var(--surface-base)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "16px",
-                padding: "1.15rem 1.25rem",
-                display: "flex",
-                flexDirection: "column",
-                gap: "0.5rem",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem" }}>
-                <div>
-                  <span className="font-mono" style={{ fontSize: "0.68rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                    {phrase.category}
-                  </span>
-                  <p lang="hi" style={{ fontSize: "1.15rem", fontWeight: 600, color: "var(--pure-white)", margin: "0.25rem 0 0" }}>
-                    {phrase.text}
-                  </p>
-                  {phrase.translation && (
-                    <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", margin: "0.2rem 0 0" }}>
-                      {phrase.translation}
+          filtered.map(phrase => {
+            const isSpeaking = speakingId === phrase.id;
+            return (
+              <SpotlightCard
+                key={phrase.id}
+                bento
+                bracket
+                shineBorder={phrase.favorite}
+                style={{ height: "100%" }}
+              >
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", height: "100%" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                    <span className="font-mono" style={categoryBadgeStyle}>
+                      {phrase.category}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFavorite(phrase.id)}
+                      aria-label={phrase.favorite ? "Unmark favorite" : "Mark favorite"}
+                      className="svara-icon-btn"
+                      style={{
+                        color: phrase.favorite ? "var(--coral)" : "var(--text-muted)",
+                        fontSize: "1.2rem",
+                      }}
+                    >
+                      {phrase.favorite ? "★" : "☆"}
+                    </button>
+                  </div>
+
+                  <div className="svara-bento-well" style={{ padding: "0.9rem 1rem" }}>
+                    <p lang="hi" style={{ fontSize: "1.12rem", fontWeight: 700, color: "var(--text-strong)", margin: 0 }}>
+                      {phrase.text}
                     </p>
-                  )}
+                    {phrase.translation && (
+                      <p style={{ fontSize: "0.84rem", color: "var(--text-secondary)", margin: "0.3rem 0 0" }}>
+                        {phrase.translation}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="svara-card-action-row">
+                    <button
+                      type="button"
+                      className="primary"
+                      data-scan
+                      onClick={() => void handleSpeak(phrase)}
+                      style={{ minHeight: "42px", padding: "0.45rem 0.95rem", fontSize: "0.84rem" }}
+                    >
+                      {isSpeaking ? "Speaking aloud…" : "Speak aloud"}
+                    </button>
+
+                    {onSelectPhrase ? (
+                      <button
+                        type="button"
+                        data-scan
+                        onClick={() => onSelectPhrase(phrase.text)}
+                        style={{ minHeight: "42px", padding: "0.45rem 0.95rem", fontSize: "0.84rem" }}
+                      >
+                        Insert in message
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        data-scan
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(phrase.text);
+                          setNotice("Copied to clipboard.");
+                          setTimeout(() => setNotice(""), 2000);
+                        }}
+                        style={{ minHeight: "42px", padding: "0.45rem 0.95rem", fontSize: "0.84rem" }}
+                      >
+                        Copy text
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(phrase.id)}
+                      className="svara-text-btn"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
-
-                <button
-                  onClick={() => handleToggleFavorite(phrase.id)}
-                  aria-label={phrase.favorite ? "Unmark favorite" : "Mark favorite"}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: phrase.favorite ? "var(--status-warning)" : "var(--text-muted)",
-                    fontSize: "1.2rem",
-                    cursor: "pointer",
-                    padding: "0.2rem",
-                  }}
-                >
-                  {phrase.favorite ? "★" : "☆"}
-                </button>
-              </div>
-
-              <div className="actions" style={{ marginTop: "0.5rem", justifyContent: "flex-start" }}>
-                <Magnet>
-                  <button
-                    className="primary"
-                    data-scan
-                    onClick={() => handleSpeak(phrase)}
-                    style={{ fontSize: "0.85rem", padding: "0.5rem 1rem" }}
-                  >
-                    {speakingId === phrase.id ? "Speaking aloud…" : "🔊 Speak aloud"}
-                  </button>
-                </Magnet>
-
-                {onSelectPhrase ? (
-                  <button
-                    data-scan
-                    onClick={() => onSelectPhrase(phrase.text)}
-                    style={{ fontSize: "0.85rem", padding: "0.5rem 1rem" }}
-                  >
-                    Insert in message
-                  </button>
-                ) : (
-                  <button
-                    data-scan
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(phrase.text);
-                      setNotice("Copied to clipboard.");
-                      setTimeout(() => setNotice(""), 2000);
-                    }}
-                    style={{ fontSize: "0.85rem", padding: "0.5rem 1rem" }}
-                  >
-                    Copy text
-                  </button>
-                )}
-
-                <button
-                  onClick={() => handleDelete(phrase.id)}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "var(--text-muted)",
-                    fontSize: "0.8rem",
-                    marginLeft: "auto",
-                    cursor: "pointer",
-                  }}
-                >
-                  Delete
-                </button>
-              </div>
-            </SpotlightCard>
-          ))
+              </SpotlightCard>
+            );
+          })
         )}
       </div>
     </main>
@@ -318,6 +305,7 @@ export const PhraseLibrary: React.FC<PhraseLibraryProps> = ({
     <>
       <Navigation activeRoute="/phrases" />
       {content}
+      <Footer />
     </>
   );
 };

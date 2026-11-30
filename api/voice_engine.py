@@ -56,6 +56,9 @@ class VoiceEngine:
         options = ort.SessionOptions()
         options.intra_op_num_threads = 3
         options.inter_op_num_threads = 1
+        # Avoid O(N^2) allocation/reuse planning stalls across 20k+ nodes in conditional_decoder.
+        options.enable_mem_pattern = False
+        options.enable_mem_reuse = False
         options.log_severity_level = 3
         self.tokenizer = Tokenizer.from_file(str(root / "tokenizer.json"))
 

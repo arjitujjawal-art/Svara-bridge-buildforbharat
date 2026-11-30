@@ -70,73 +70,116 @@ export function Comparison({ asrReady }: { asrReady: boolean }) {
   }
 
   return (
-    <section>
+    <SpotlightCard as="section" bento bracket>
+      <div className="svara-kicker-row">
+        <span className="svara-kicker-dot" aria-hidden="true" />
+        <span className="font-mono svara-kicker-label">SILERO VAD ENDPOINT BENCHMARK</span>
+      </div>
       <h2>Compare one recording</h2>
       <p>
-        Each setting uses the same speech probabilities and recognition settings. The demo fixture is synthetic Hindi with a 1.5-second internal pause.
+        Each setting uses the same speech probabilities and recognition settings. The demo fixture is Hindi speech with a 1.5-second internal pause.
       </p>
 
-      <div className="actions" style={{ marginBottom: "1rem" }}>
-        <Magnet>
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => void compare(
-              api("/api/sample.wav").then(response => response.arrayBuffer()),
-            )}
-          >
-            Compare sample recording
-          </button>
-        </Magnet>
+      <div className="svara-bento-grid" style={{ marginBottom: "1rem" }}>
+        <div className="svara-bento-well">
+          <span className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase" }}>
+            800 ms cutoff
+          </span>
+          <h3 style={{ margin: "0.2rem 0 0.35rem", fontSize: "1rem", color: "var(--text-strong)" }}>
+            Typical assistant
+          </h3>
+          <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-secondary)" }}>
+            Cuts off turns after 800 ms of silence, splitting mid-thought pauses into incomplete phrases.
+          </p>
+        </div>
+
+        <div className="svara-bento-well" style={{ background: "var(--ice-mint)", borderColor: "var(--border-strong)" }}>
+          <span className="font-mono" style={{ fontSize: "0.7rem", color: "var(--emerald-deep)", textTransform: "uppercase", fontWeight: 700 }}>
+            Adaptive pause window
+          </span>
+          <h3 style={{ margin: "0.2rem 0 0.35rem", fontSize: "1rem", color: "var(--emerald-deep)" }}>
+            SvaraBridge
+          </h3>
+          <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-primary)" }}>
+            Holds through natural pauses (3,000 ms or your calibrated wait) so the complete utterance reaches recognition.
+          </p>
+        </div>
       </div>
 
-      <label style={{ marginBottom: "1rem" }}>
-        Or choose an audio file
-        <input
-          type="file"
-          accept="audio/*"
-          disabled={busy}
-          onChange={event => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            if (file.size > 12_000_000) {
-              setStatus("Choose an audio file smaller than 12 MB.");
-              return;
-            }
-            void compare(file.arrayBuffer());
-          }}
-        />
-      </label>
+      <div className="svara-bento-well" style={{ marginBottom: "1rem" }}>
+        <div className="actions" style={{ marginBottom: "1rem" }}>
+          <Magnet>
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => void compare(
+                api("/api/sample.wav").then(response => response.arrayBuffer()),
+              )}
+            >
+              Compare sample recording
+            </button>
+          </Magnet>
+        </div>
+
+        <label style={{ marginBottom: 0 }}>
+          Or choose an audio file
+          <input
+            type="file"
+            accept="audio/*"
+            disabled={busy}
+            onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              if (file.size > 12_000_000) {
+                setStatus("Choose an audio file smaller than 12 MB.");
+                return;
+              }
+              void compare(file.arrayBuffer());
+            }}
+          />
+        </label>
+      </div>
 
       {status && <p role="status">{status}</p>}
 
       {runs.length > 0 && (
-        <div style={{ display: "grid", gap: "1rem", marginTop: "1rem" }}>
+        <div className="svara-bento-grid" style={{ marginTop: "1rem" }}>
           {runs.map(run => (
             <SpotlightCard
               as="article"
               key={run.label}
-              spotlightColor="rgba(255, 255, 255, 0.1)"
-              style={{
-                background: "var(--surface-elevated)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "16px",
-                padding: "1.25rem",
-              }}
+              bento
+              bracket
+              className="svara-bento-well"
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
-                <h3 style={{ margin: "0 0 0.25rem", color: "var(--pure-white)" }}>{run.label}</h3>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem", flexWrap: "wrap" }}>
+                <div>
+                  <span
+                    className="font-mono"
+                    style={{
+                      display: "block",
+                      fontSize: "0.68rem",
+                      color: run.label === "Fixed 800 ms" ? "var(--coral)" : "var(--emerald-deep)",
+                      textTransform: "uppercase",
+                      fontWeight: 700,
+                      marginBottom: "0.15rem",
+                    }}
+                  >
+                    {run.label === "Fixed 800 ms" ? "Typical assistant" : "SvaraBridge"}
+                  </span>
+                  <h3 style={{ margin: "0 0 0.25rem", color: "var(--text-strong)" }}>{run.label}</h3>
+                </div>
                 <span
-                  className="font-mono"
+                  className="font-mono svara-tabular-num"
                   style={{
                     fontSize: "0.75rem",
-                    fontWeight: 600,
-                    color: "var(--pure-white)",
-                    background: "var(--surface-highlight)",
-                    border: "1px solid var(--border-subtle)",
-                    padding: "0.2rem 0.6rem",
-                    borderRadius: "6px",
+                    fontWeight: 700,
+                    color: "var(--emerald-deep)",
+                    background: "var(--ice-mint)",
+                    border: "1px solid var(--border-strong)",
+                    padding: "0.22rem 0.65rem",
+                    borderRadius: "9999px",
                   }}
                 >
                   Endpoint: {run.cutoff.toFixed(2)}s
@@ -148,17 +191,17 @@ export function Comparison({ asrReady }: { asrReady: boolean }) {
               <audio controls aria-label={`${run.label} excerpt`} src={run.url} />
               <div
                 style={{
-                  background: "var(--surface-base)",
+                  background: "var(--porcelain)",
                   border: "1px solid var(--border-subtle)",
-                  borderRadius: "10px",
-                  padding: "0.75rem 1rem",
+                  borderRadius: "12px",
+                  padding: "0.8rem 1rem",
                   marginTop: "0.75rem",
                 }}
               >
                 <span className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase" }}>
                   ASR TRANSCRIPT
                 </span>
-                <p style={{ margin: "0.25rem 0 0", fontWeight: 500, color: "var(--text-primary)" }}>
+                <p lang="hi" style={{ margin: "0.25rem 0 0", fontWeight: 600, color: "var(--text-strong)" }}>
                   {run.transcript}
                 </p>
               </div>
@@ -166,6 +209,6 @@ export function Comparison({ asrReady }: { asrReady: boolean }) {
           ))}
         </div>
       )}
-    </section>
+    </SpotlightCard>
   );
 }

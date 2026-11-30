@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface CircularTextProps extends React.HTMLAttributes<HTMLDivElement> {
   text: string;
@@ -6,6 +6,7 @@ interface CircularTextProps extends React.HTMLAttributes<HTMLDivElement> {
   radius?: number;
   className?: string;
   onHover?: 'speedUp' | 'pause' | 'none';
+  tone?: 'emerald' | 'light';
 }
 
 export const CircularText: React.FC<CircularTextProps> = ({
@@ -14,16 +15,27 @@ export const CircularText: React.FC<CircularTextProps> = ({
   radius = 45,
   className = '',
   onHover = 'speedUp',
+  tone = 'emerald',
   style = {},
   ...props
 }) => {
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const onChange = (event: MediaQueryListEvent) => setPrefersReducedMotion(event.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const characters = Array.from(text);
   const totalChars = characters.length;
-  const angleStep = 360 / totalChars;
+  const angleStep = totalChars > 0 ? 360 / totalChars : 0;
 
   return (
     <div
-      className={`circular-text-container ${className} hover-${onHover}`}
+      className={`circular-text-container ${className} hover-${onHover}`.trim()}
       style={{
         position: 'relative',
         width: `${radius * 2}px`,
@@ -32,7 +44,7 @@ export const CircularText: React.FC<CircularTextProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        animation: `circularSpin ${spinDuration}s linear infinite`,
+        animation: prefersReducedMotion ? 'none' : `circularSpin ${spinDuration}s linear infinite`,
         ...style,
       }}
       aria-label={text}
@@ -40,6 +52,7 @@ export const CircularText: React.FC<CircularTextProps> = ({
     >
       {characters.map((char, index) => {
         const angle = index * angleStep;
+        const isAccentGlyph = char === '•' || char === '·' || char === '✧';
         return (
           <span
             key={index}
@@ -48,12 +61,16 @@ export const CircularText: React.FC<CircularTextProps> = ({
               top: '50%',
               left: '50%',
               transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(-${radius - 10}px)`,
-              fontSize: '8px',
-              fontFamily: 'monospace',
-              fontWeight: 600,
+              fontSize: isAccentGlyph ? '9px' : '8px',
+              fontFamily: 'var(--font-mono)',
+              fontWeight: 700,
               letterSpacing: '1px',
               textTransform: 'uppercase',
-              color: 'var(--text-secondary, #A1A1A1)',
+              color: isAccentGlyph
+                ? '#F25C54'
+                : tone === 'light'
+                  ? '#C6ECEB'
+                  : 'var(--text-secondary, #2B6160)',
               userSelect: 'none',
               pointerEvents: 'none',
             }}

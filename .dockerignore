@@ -5,3 +5,6 @@ web/node_modules
 web/dist
 **/*.wav
 **/*.bin
+voice/models
+voice/profiles
+

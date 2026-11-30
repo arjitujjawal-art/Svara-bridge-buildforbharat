@@ -5,6 +5,7 @@ import re
 import secrets
 import tempfile
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -23,6 +24,8 @@ from .voice_engine import VoiceEngine, reference_pcm
 CONSENT = "own-voice-v1"
 MAX_REFERENCE = 15 * 24000 * 2 + 4096
 CLIP_TTL = 1800
+MAX_PROFILE_CACHE = 16
+PROFILE_KEYS = ("condition", "prompt", "speaker", "features")
 
 
 class RenderRequest(Payload):
@@ -47,14 +50,22 @@ class Clip:
     call: str | None = None
 
 
+def _default_voice_dir(name: str) -> Path:
+    container = Path("/voice") / name
+    if container.exists() or (Path("/voice").exists() and os.access("/voice", os.W_OK)):
+        return container
+    return Path(__file__).resolve().parent.parent / "voice" / name
+
+
 class PersonalVoice:
     def __init__(self):
-        self.models = Path(os.getenv("SVARA_VOICE_MODELS", "/voice/models"))
-        self.profiles = Path(os.getenv("SVARA_VOICE_PROFILES", "/voice/profiles"))
+        self.models = Path(os.getenv("SVARA_VOICE_MODELS") or str(_default_voice_dir("models")))
+        self.profiles = Path(os.getenv("SVARA_VOICE_PROFILES") or str(_default_voice_dir("profiles")))
         self.engine = None
         self.busy = False
         self.clips: dict[UUID, Clip] = {}
         self.grants: dict[str, tuple[UUID, float]] = {}
+        self.profile_cache: OrderedDict[str, dict[str, np.ndarray]] = OrderedDict()
 
     def installed(self):
         return (self.models / "tokenizer.json").is_file() and all(
@@ -62,6 +73,31 @@ class PersonalVoice:
             for name in ("speech_encoder", "embed_tokens", "language_model_q4", "conditional_decoder")
             for ext in (".onnx", ".onnx_data")
         )
+
+    def cache_profile(self, owner: str, features: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+        cached = {key: np.array(features[key], copy=True) for key in PROFILE_KEYS}
+        self.profile_cache[owner] = cached
+        self.profile_cache.move_to_end(owner)
+        while len(self.profile_cache) > MAX_PROFILE_CACHE:
+            self.profile_cache.popitem(last=False)
+        return cached
+
+    def load_profile(self, owner: str) -> tuple[dict[str, np.ndarray], bool]:
+        cached = self.profile_cache.get(owner)
+        if cached is not None:
+            self.profile_cache.move_to_end(owner)
+            return cached, True
+        with np.load(self.path(owner), allow_pickle=False) as stored:
+            features = {key: stored[key] for key in PROFILE_KEYS}
+        return self.cache_profile(owner, features), False
+
+    def evict_profile(self, owner: str) -> None:
+        self.profile_cache.pop(owner, None)
+
+    def warm_engine(self) -> bool:
+        if self.engine is None and self.installed():
+            self.engine = VoiceEngine(self.models)
+        return self.engine is not None
 
     def owner(self, auth):
         scheme, _, token = auth.partition(" ")
@@ -116,15 +152,17 @@ class PersonalVoice:
         if sum(1 for _ in self.profiles.glob("*.npz")) >= 64:
             raise RoomError("profiles_full", "This installation has reached its voice profile limit.", 503)
         token = secrets.token_urlsafe(32)
-        target = self.path(hashlib.sha256(token.encode()).hexdigest())
+        owner = hashlib.sha256(token.encode()).hexdigest()
+        target = self.path(owner)
         with tempfile.NamedTemporaryFile(dir=self.profiles, delete=False) as tmp:
             temporary = Path(tmp.name)
-            try:
-                np.savez(tmp, **data, consent=CONSENT, enrolled=int(time.time()))
-                tmp.flush()
-                os.replace(temporary, target)
-            finally:
-                temporary.unlink(missing_ok=True)
+        try:
+            with temporary.open("wb") as handle:
+                np.savez(handle, **data, consent=CONSENT, enrolled=int(time.time()))
+            os.replace(temporary, target)
+        finally:
+            temporary.unlink(missing_ok=True)
+        self.cache_profile(owner, data)
         return token
 
 
@@ -148,8 +186,22 @@ def install_voice_routes(app, authenticate, rooms):
     async def status(authorization: str = Header(default="")):
         owner = voice.owner(authorization) if authorization else None
         phone = phone_settings(owner)
-        return {"profile_id": owner, "model": "installed" if voice.installed() else "unavailable",
-                "phone_destination": ("…" + phone[3][-4:]) if phone else None}
+        return {
+            "profile_id": owner,
+            "model": "installed" if voice.installed() else "unavailable",
+            "warmed": voice.engine is not None,
+            "cached_profiles": len(voice.profile_cache),
+            "phone_destination": ("…" + phone[3][-4:]) if phone else None,
+        }
+
+    @app.post("/api/voice/warm")
+    async def warm(authorization: str = Header(default="")):
+        owner = voice.owner(authorization) if authorization else None
+        cache_hit = False
+        if owner:
+            _, cache_hit = voice.load_profile(owner)
+        engine_ready = await asyncio.to_thread(voice.warm_engine) if not voice.busy else (voice.engine is not None)
+        return {"warmed": engine_ready, "profile_cached": bool(owner), "cache_hit": cache_hit}
 
     @app.post("/api/voice/profile", status_code=201)
     async def enroll(request: Request, x_voice_consent: str = Header(default="")):
@@ -172,12 +224,14 @@ def install_voice_routes(app, authenticate, rooms):
 
     @app.get("/api/voice/profile")
     async def profile(authorization: str = Header(default="")):
-        voice.owner(authorization)
-        return {"consent_version": CONSENT}
+        owner = voice.owner(authorization)
+        voice.load_profile(owner)
+        return {"consent_version": CONSENT, "cached": owner in voice.profile_cache}
 
     @app.delete("/api/voice/profile", status_code=204)
     async def forget(authorization: str = Header(default="")):
         owner = voice.owner(authorization)
+        voice.evict_profile(owner)
         voice.path(owner).unlink()
         for key, clip in list(voice.clips.items()):
             if clip.owner == owner:
@@ -194,13 +248,14 @@ def install_voice_routes(app, authenticate, rooms):
         voice.prune()
         if sum(len(item.audio) for item in voice.clips.values()) >= 96 * 1024 * 1024:
             raise RoomError("voice_storage_busy", "Temporary audio storage is full. Retry later.", 503)
-        with np.load(voice.path(owner), allow_pickle=False) as stored:
-            features = {key: stored[key] for key in ("condition", "prompt", "speaker", "features")}
+        started = time.monotonic()
+        features, cache_hit = voice.load_profile(owner)
         wav = await voice.compute(lambda engine: engine.render(body.text, body.language, features))
+        tts_ms = round((time.monotonic() - started) * 1000)
         voice.owner(authorization)
         key = uuid4()
         voice.clips[key] = Clip(owner, body.text, wav, time.monotonic() + CLIP_TTL)
-        return {"render_id": key}
+        return {"render_id": key, "tts_ms": tts_ms, "cache_hit": cache_hit}
 
     @app.get("/api/voice/renders/{key}")
     async def preview(key: UUID, authorization: str = Header(default="")):

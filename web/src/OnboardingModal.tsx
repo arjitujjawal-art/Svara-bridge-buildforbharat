@@ -13,6 +13,12 @@ interface OnboardingModalProps {
   onStartCalibration: () => void;
 }
 
+const LANGUAGE_LABELS: Record<UserProfile["preferredLanguage"], string> = {
+  hi: "Hindi (हिंदी)",
+  hinglish: "Hinglish (Hindi + English)",
+  en: "Indian English",
+};
+
 export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   isOpen,
   onClose,
@@ -35,9 +41,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       style={{
         position: "fixed",
         inset: 0,
-        backgroundColor: "rgba(5, 5, 5, 0.88)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
+        backgroundColor: "rgba(0, 56, 55, 0.55)",
+        backdropFilter: "blur(16px)",
+        WebkitBackdropFilter: "blur(16px)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -50,53 +56,48 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       aria-labelledby="onboarding-title"
     >
       <SpotlightCard
-        spotlightColor="rgba(255, 255, 255, 0.14)"
+        bracket
         style={{
           width: "100%",
-          maxWidth: "32rem",
-          background: "var(--surface-base)",
+          maxWidth: "34rem",
+          background: "var(--porcelain)",
           border: "1px solid var(--border-strong)",
           borderRadius: "24px",
           padding: "2rem",
-          boxShadow: "0 24px 64px rgba(0, 0, 0, 0.8)",
+          boxShadow: "0 28px 70px rgba(0, 56, 55, 0.25)",
           margin: "auto",
         }}
       >
-        {/* Step Indicator Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
-          <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)", letterSpacing: "0.1em" }}>
-            <DecryptedText text={`STEP 0${step} / 05`} speed={20} maxIterations={4} />
-          </span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.4rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <span className="svara-kicker-dot" aria-hidden="true" />
+            <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--emerald-deep)", letterSpacing: "0.1em", fontWeight: 700 }}>
+              <DecryptedText text={`STEP 0${step} / 05`} speed={20} maxIterations={4} />
+            </span>
+          </div>
           <button
+            type="button"
             onClick={handleComplete}
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "var(--text-secondary)",
-              fontSize: "0.85rem",
-              cursor: "pointer",
-              padding: "0.25rem 0.5rem",
-            }}
+            className="svara-text-btn"
           >
             Skip setup
           </button>
         </div>
 
-        {/* Step 1: Welcome */}
         {step === 1 && (
           <div>
-            <p className="font-editorial" style={{ fontSize: "1.6rem", fontStyle: "italic", color: "var(--text-secondary)", margin: "0 0 0.5rem" }}>
+            <p className="font-editorial" style={{ fontSize: "1.45rem", fontStyle: "italic", color: "var(--text-secondary)", margin: "0 0 0.35rem" }}>
               Your way of speaking deserves to be understood.
             </p>
-            <h1 id="onboarding-title" style={{ fontSize: "1.75rem", margin: "0 0 1rem" }}>
-              <ShinyText speed={5}>Welcome to SvaraBridge</ShinyText>
+            <h1 id="onboarding-title" style={{ fontSize: "1.95rem", margin: "0 0 1rem", color: "var(--emerald-deep)" }}>
+              <ShinyText>Welcome to SvaraBridge</ShinyText>
             </h1>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.95rem", lineHeight: 1.6, marginBottom: "1.5rem" }}>
-              Technology should adapt to how you speak — not the other way around. SvaraBridge listens through your natural pauses, learns your vocabulary, and gives you private control over every message before it is spoken aloud.
+            <p style={{ color: "var(--text-secondary)", fontSize: "0.95rem", lineHeight: 1.65, marginBottom: "1.5rem" }}>
+              Technology should adapt to how you speak — not the other way around. SvaraBridge listens through your natural pauses, applies your personal pronunciation map, and gives you private control over every word before sending.
             </p>
-            <div className="actions" style={{ marginTop: "2rem" }}>
+            <div className="actions" style={{ marginTop: "1.5rem" }}>
               <Magnet>
-                <button className="primary" onClick={() => setStep(2)}>
+                <button type="button" className="primary" onClick={() => setStep(2)}>
                   Configure my preferences →
                 </button>
               </Magnet>
@@ -104,24 +105,23 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </div>
         )}
 
-        {/* Step 2: Communication Preferences */}
         {step === 2 && (
           <div>
-            <h2 id="onboarding-title" style={{ fontSize: "1.4rem", margin: "0 0 0.5rem" }}>
+            <h2 id="onboarding-title" style={{ fontSize: "1.5rem", margin: "0 0 0.5rem" }}>
               How do you prefer to communicate?
             </h2>
-            <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", marginBottom: "1.5rem" }}>
-              Choose your primary languages and comfortable output format.
+            <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", marginBottom: "1.25rem" }}>
+              Choose your primary languages and preferred output format.
             </p>
 
-            <div style={{ display: "grid", gap: "1.25rem" }}>
+            <div style={{ display: "grid", gap: "1rem" }}>
               <label>
                 Preferred language
                 <select
                   value={profile.preferredLanguage}
                   onChange={e => setProfile({ ...profile, preferredLanguage: e.target.value as any })}
                 >
-                  <option value="hi">हिंदी (Hindi)</option>
+                  <option value="hi">Hindi (हिंदी)</option>
                   <option value="hinglish">Hinglish (Hindi + English mix)</option>
                   <option value="en">Indian English</option>
                 </select>
@@ -146,15 +146,16 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   onChange={e => setProfile({ ...profile, voicePreference: e.target.value as any })}
                 >
                   <option value="personal">Personalized AI Voice (requires voice studio enrollment)</option>
-                  <option value="standard">Standard clear acoustic synthesis (eSpeak NG Hindi)</option>
+                  <option value="standard">Standard clear acoustic synthesis (Hindi Neural / eSpeak NG)</option>
                 </select>
               </label>
             </div>
 
-            <div className="actions" style={{ marginTop: "2rem" }}>
-              <button onClick={() => setStep(1)}>Back</button>
+            <div className="actions" style={{ marginTop: "1.5rem" }}>
+              <button type="button" onClick={() => setStep(1)}>Back</button>
               <Magnet>
                 <button
+                  type="button"
                   className="primary"
                   onClick={() => {
                     saveUserProfile(profile);
@@ -168,31 +169,31 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </div>
         )}
 
-        {/* Step 3: Speech Pause Calibration */}
         {step === 3 && (
           <div>
-            <h2 id="onboarding-title" style={{ fontSize: "1.4rem", margin: "0 0 0.5rem" }}>
+            <h2 id="onboarding-title" style={{ fontSize: "1.5rem", margin: "0 0 0.5rem" }}>
               Personal Pause Cadence
             </h2>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.5, marginBottom: "1.25rem" }}>
+            <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.55, marginBottom: "1.15rem" }}>
               Most voice apps cut you off if you pause for 0.8 seconds. SvaraBridge listens patiently through your natural pauses without terminating your turn.
             </p>
 
-            <div style={{ background: "var(--surface-elevated)", border: "1px solid var(--border-subtle)", borderRadius: "16px", padding: "1.25rem", marginBottom: "1.5rem" }}>
+            <div className="svara-bento-well" style={{ background: "var(--ice-mint)", marginBottom: "1.25rem", padding: "1.15rem" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                <span className="font-mono" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>CURRENT CADENCE TOLERANCE</span>
-                <span className="font-mono" style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--pure-white)" }}>
+                <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--emerald-deep)", fontWeight: 700 }}>CURRENT CADENCE TOLERANCE</span>
+                <span className="font-mono svara-tabular-num" style={{ fontSize: "0.98rem", fontWeight: 700, color: "var(--emerald-deep)" }}>
                   {seconds(waitMs)}
                 </span>
               </div>
-              <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: "0.5rem 0 0" }}>
-                Calibrating 3 sample phrases calculates your median speech pause and customizes the endpoint detector for you.
+              <p style={{ fontSize: "0.84rem", color: "var(--text-primary)", margin: "0.45rem 0 0" }}>
+                Calibrating 3 short phrases calculates your median speech pause locally and customizes the endpoint detector.
               </p>
             </div>
 
-            <div className="actions" style={{ marginTop: "1rem" }}>
-              <button onClick={() => setStep(2)}>Back</button>
+            <div className="actions">
+              <button type="button" onClick={() => setStep(2)}>Back</button>
               <button
+                type="button"
                 onClick={() => {
                   saveUserProfile(profile);
                   onClose();
@@ -202,40 +203,39 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 Record 3 sample phrases
               </button>
               <Magnet>
-                <button className="primary" onClick={() => setStep(4)}>
-                  Keep {seconds(waitMs)} & Continue →
+                <button type="button" className="primary" onClick={() => setStep(4)}>
+                  Keep {seconds(waitMs)} &amp; Continue →
                 </button>
               </Magnet>
             </div>
           </div>
         )}
 
-        {/* Step 4: Voice Identity Reconstruction */}
         {step === 4 && (
           <div>
-            <h2 id="onboarding-title" style={{ fontSize: "1.4rem", margin: "0 0 0.5rem" }}>
+            <h2 id="onboarding-title" style={{ fontSize: "1.5rem", margin: "0 0 0.5rem" }}>
               Your Voice Identity
             </h2>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.5, marginBottom: "1.25rem" }}>
-              What if a change in your ability to speak did not mean losing the voice that makes you recognizable to family and clinics?
+            <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.55, marginBottom: "1.15rem" }}>
+              Speak in the voice that makes you recognizable to family and clinics — using consented pre-impairment recordings.
             </p>
 
-            <div style={{ background: "var(--surface-elevated)", border: "1px solid var(--border-subtle)", borderRadius: "16px", padding: "1.25rem", marginBottom: "1.5rem" }}>
-              <span className="font-mono" style={{ fontSize: "0.72rem", color: hasVoice ? "var(--status-success)" : "var(--text-muted)" }}>
+            <div className="svara-bento-well" style={{ background: "var(--mist)", marginBottom: "1.25rem", padding: "1.15rem" }}>
+              <span className="font-mono" style={{ fontSize: "0.72rem", color: hasVoice ? "var(--status-success)" : "var(--text-muted)", fontWeight: 700 }}>
                 {hasVoice ? "● ACTIVE VOICE PROFILE DETECTED" : "○ NO PROFILE ENROLLED YET"}
               </span>
-              <p style={{ fontSize: "0.85rem", color: "var(--text-primary)", margin: "0.5rem 0 0" }}>
-                You can upload 1 to 3 clear audio recordings of your natural voice in the <strong>Voice Studio</strong> to create a personalized Chatterbox neural voice.
+              <p style={{ fontSize: "0.86rem", color: "var(--text-primary)", margin: "0.45rem 0 0" }}>
+                Upload 1 to 3 clear recordings in the <strong>Voice Studio</strong> to synthesize Hindi and English messages in your personal neural voice.
               </p>
             </div>
 
-            <div className="actions" style={{ marginTop: "1rem" }}>
-              <button onClick={() => setStep(3)}>Back</button>
-              <button onClick={() => { handleComplete(); location.pathname = "/voice"; }}>
+            <div className="actions">
+              <button type="button" onClick={() => setStep(3)}>Back</button>
+              <button type="button" onClick={() => { handleComplete(); location.pathname = "/voice"; }}>
                 Open Voice Studio now
               </button>
               <Magnet>
-                <button className="primary" onClick={() => setStep(5)}>
+                <button type="button" className="primary" onClick={() => setStep(5)}>
                   Finish setup →
                 </button>
               </Magnet>
@@ -243,31 +243,34 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </div>
         )}
 
-        {/* Step 5: Completion */}
         {step === 5 && (
           <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>◎</div>
-            <h2 id="onboarding-title" style={{ fontSize: "1.5rem", margin: "0 0 0.5rem" }}>
-              <ShinyText speed={4}>Your Communication Space is Ready</ShinyText>
+            <div style={{ fontSize: "2.4rem", marginBottom: "0.35rem", color: "var(--teal-cyan)" }} aria-hidden="true">◎</div>
+            <h2 id="onboarding-title" style={{ fontSize: "1.6rem", margin: "0 0 0.5rem" }}>
+              <ShinyText>Your Communication Space is Ready</ShinyText>
             </h2>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.95rem", lineHeight: 1.6, marginBottom: "1.75rem" }}>
-              You are in full control. Take your time during pauses, review any draft privately, and communicate with confidence.
+            <p style={{ color: "var(--text-secondary)", fontSize: "0.95rem", lineHeight: 1.6, marginBottom: "1.5rem" }}>
+              Take your time during pauses, inspect any transcript in Private Review, and approve every outgoing turn yourself.
             </p>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginBottom: "2rem", textAlign: "left" }}>
-              <div style={{ background: "var(--surface-elevated)", padding: "0.85rem", borderRadius: "12px", border: "1px solid var(--border-subtle)" }}>
-                <span className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>PAUSE TOLERANCE</span>
-                <p style={{ margin: "0.25rem 0 0", fontWeight: 700, fontSize: "0.9rem" }}>{seconds(waitMs)}</p>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginBottom: "1.5rem", textAlign: "left" }}>
+              <div className="svara-bento-well">
+                <span className="font-mono" style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>PAUSE TOLERANCE</span>
+                <p className="svara-tabular-num" style={{ margin: "0.25rem 0 0", fontWeight: 700, fontSize: "0.92rem", color: "var(--emerald-deep)" }}>
+                  {seconds(waitMs)}
+                </p>
               </div>
-              <div style={{ background: "var(--surface-elevated)", padding: "0.85rem", borderRadius: "12px", border: "1px solid var(--border-subtle)" }}>
-                <span className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>LANGUAGE</span>
-                <p style={{ margin: "0.25rem 0 0", fontWeight: 700, fontSize: "0.9rem", textTransform: "capitalize" }}>{profile.preferredLanguage}</p>
+              <div className="svara-bento-well">
+                <span className="font-mono" style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>LANGUAGE</span>
+                <p style={{ margin: "0.25rem 0 0", fontWeight: 700, fontSize: "0.92rem", color: "var(--emerald-deep)" }}>
+                  {LANGUAGE_LABELS[profile.preferredLanguage]}
+                </p>
               </div>
             </div>
 
             <div className="actions" style={{ justifyContent: "center" }}>
               <Magnet>
-                <button className="primary" onClick={handleComplete} style={{ minWidth: "14rem" }}>
+                <button type="button" className="primary" onClick={handleComplete} style={{ minWidth: "14rem" }}>
                   Enter SvaraBridge
                 </button>
               </Magnet>

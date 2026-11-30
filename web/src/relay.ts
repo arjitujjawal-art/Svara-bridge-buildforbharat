@@ -15,7 +15,7 @@ export type Decision = {
   requested_slot?: Slot;
 };
 type PatientMessage = {
-  type: "patient.message"; seq: number; sender: "patient"; message_id: string;
+  type: "patient.message"; seq: number; turn_seq?: number; turn_id?: string; sender: "patient"; message_id: string;
   decision: Decision; appointment: Appointment | null;
 };
 type DeskOffer = {
@@ -27,18 +27,21 @@ export type History = {
   event: Message; delivered: boolean; playback: Exclude<ReceiptStatus, "delivered"> | null;
 };
 type Snapshot = {
-  type: "room.snapshot"; seq: number; desk_connected: boolean; ended: boolean;
+  type: "room.snapshot"; seq: number; turn_seq?: number; last_turn_id?: string | null; desk_connected: boolean; ended: boolean;
   appointment: Appointment | null; history: History[];
 };
-type RelayEvent = Snapshot | Message
+type Resumed = {
+  type: "room.resumed"; seq: number; turn_seq?: number; last_turn_id?: string | null; replayed?: number;
+};
+export type RelayEvent = Snapshot | Resumed | Message
   | { type: "desk.joined"; seq: number }
   | { type: "room.ended"; seq: number }
   | { type: "desk.confirmed"; seq: number; appointment: Appointment }
   | { type: "peer.receipt"; seq: number; message_id: string; delivered: boolean; playback: History["playback"] };
 type Reply =
-  | { type: "command.ack"; event_id: string }
-  | { type: "command.error"; event_id?: string; detail: string }
-  | { type: "connection.error"; detail: string };
+  | { type: "command.ack"; event_id: string; seq?: number }
+  | { type: "command.error"; event_id?: string; code?: string; detail: string }
+  | { type: "connection.error"; code?: string; detail: string };
 type Command =
   | { type: "desk.offer"; slot: Slot }
   | { type: "desk.confirm"; offer_id: string }
@@ -54,16 +57,22 @@ export function reduceRoom(state: RoomState, event: RelayEvent): RoomState {
   switch (event.type) {
     case "room.snapshot":
       return event;
+    case "room.resumed":
+      return state;
     case "desk.joined":
       return { ...state, desk_connected: true };
     case "desk.confirmed":
       return { ...state, appointment: event.appointment };
     case "patient.message":
-    case "desk.offer":
+    case "desk.offer": {
+      if (state.history.some(item => item.event.message_id === event.message_id)) {
+        return { ...state, appointment: event.appointment };
+      }
       return {
         ...state, appointment: event.appointment,
         history: [...state.history, { event, delivered: false, playback: null }].slice(-64),
       };
+    }
     case "peer.receipt":
       return {
         ...state,
@@ -77,7 +86,12 @@ export function reduceRoom(state: RoomState, event: RelayEvent): RoomState {
 }
 
 export class ApiError extends Error {
-  constructor(readonly code: string, message: string) { super(message); }
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
 }
 
 export async function api(path: string, init?: RequestInit): Promise<Response> {
@@ -99,26 +113,83 @@ export function joinRoom(room_id: string, invite: string): Promise<Credentials> 
   }).then(response => response.json());
 }
 
+export type RelayTelemetry = {
+  seq: number | null;
+  turnSeq: number | null;
+  lastTurnId: string | null;
+  drops: number;
+  replayed: number;
+};
+
 export class Relay {
-  private socket: WebSocket;
+  private readonly credentials: Credentials;
+  private readonly onEvent: (event: RelayEvent) => void;
+  private readonly onStatus: (ready: boolean, detail: string) => void;
+  private readonly onTelemetry?: (info: RelayTelemetry) => void;
+  private socket!: WebSocket;
   private ready = false;
+  private lastSeq: number | null = null;
+  private turnSeq: number | null = null;
+  private lastTurnId: string | null = null;
+  private dropCount = 0;
+  private replayedCount = 0;
+  private reconnectAttempts = 0;
+  private reconnectTimer: number | undefined;
+  private intentionallyClosed = false;
   private pending = new Map<string, { resolve: () => void; reject: (error: Error) => void; timer: number }>();
 
   constructor(
     credentials: Credentials,
     onEvent: (event: RelayEvent) => void,
     onStatus: (ready: boolean, detail: string) => void,
+    onTelemetry?: (info: RelayTelemetry) => void,
   ) {
+    this.credentials = credentials;
+    this.onEvent = onEvent;
+    this.onStatus = onStatus;
+    this.onTelemetry = onTelemetry;
+    this.connect();
+  }
+
+  private emitTelemetry() {
+    this.onTelemetry?.({
+      seq: this.lastSeq,
+      turnSeq: this.turnSeq,
+      lastTurnId: this.lastTurnId,
+      drops: this.dropCount,
+      replayed: this.replayedCount,
+    });
+  }
+
+  private connect() {
+    if (this.intentionallyClosed) return;
+    if (this.reconnectTimer !== undefined) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = undefined;
+    }
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    this.socket = new WebSocket(`${protocol}//${location.host}/api/relay`);
-    this.socket.onopen = () => this.socket.send(JSON.stringify({
-      room_id: credentials.room_id, token: credentials.token,
-    }));
+    const socket = new WebSocket(`${protocol}//${location.host}/api/relay`);
+    this.socket = socket;
+
+    socket.onopen = () => {
+      const payload: Record<string, unknown> = {
+        room_id: this.credentials.room_id,
+        token: this.credentials.token,
+      };
+      if (this.lastSeq !== null) payload.after = this.lastSeq;
+      if (this.lastTurnId !== null) payload.last_turn_id = this.lastTurnId;
+      socket.send(JSON.stringify(payload));
+    };
+
     let closeDetail = "Connection lost. Reconnect and review before sending.";
-    this.socket.onmessage = message => {
+    socket.onmessage = message => {
+      if (this.socket !== socket) return;
       const event: RelayEvent | Reply = JSON.parse(message.data);
       if (event.type === "connection.error") {
         closeDetail = event.detail;
+        if (event.code === "room_ended" || event.code === "room_missing" || event.code === "forbidden") {
+          this.intentionallyClosed = true;
+        }
         return;
       }
       if (event.type === "command.ack" || event.type === "command.error") {
@@ -129,25 +200,72 @@ export class Relay {
           if (event.type === "command.ack") pending.resolve();
           else pending.reject(new Error(event.detail));
         } else if (!event.event_id && event.type === "command.error") {
-          onStatus(this.ready, event.detail);
+          this.onStatus(this.ready, event.detail);
         }
         return;
       }
-      onEvent(event);
+      if ("seq" in event && typeof event.seq === "number") {
+        this.lastSeq = event.seq;
+      }
+      if (event.type === "room.snapshot") {
+        if (typeof event.turn_seq === "number") this.turnSeq = event.turn_seq;
+        if (event.last_turn_id) this.lastTurnId = event.last_turn_id;
+      } else if (event.type === "patient.message") {
+        if (typeof event.turn_seq === "number") this.turnSeq = event.turn_seq;
+        this.lastTurnId = event.turn_id ?? event.decision.turn_id;
+      } else if (event.type === "room.resumed") {
+        if (typeof event.turn_seq === "number") this.turnSeq = event.turn_seq;
+        if (event.last_turn_id) this.lastTurnId = event.last_turn_id;
+        this.replayedCount += event.replayed ?? 0;
+      }
+      this.emitTelemetry();
+      this.onEvent(event);
       if (event.type === "room.snapshot" && !event.ended) {
         this.ready = true;
-        onStatus(true, "Connected.");
+        this.reconnectAttempts = 0;
+        this.onStatus(true, "Connected.");
+      } else if (event.type === "room.resumed") {
+        this.ready = true;
+        this.reconnectAttempts = 0;
+        const n = event.replayed ?? 0;
+        this.onStatus(true, n > 0 ? `Reconnected · replayed ${n} missed event${n === 1 ? "" : "s"}.` : "Reconnected · stream synchronized.");
       }
-      if (event.type === "room.ended" || event.type === "room.snapshot" && event.ended) {
+      if (event.type === "room.ended" || (event.type === "room.snapshot" && event.ended)) {
         closeDetail = "Call ended.";
         this.close();
       }
     };
-    this.socket.onclose = () => {
+    socket.onclose = () => {
+      if (this.socket !== socket) return;
       this.ready = false;
       this.rejectPending(closeDetail);
-      onStatus(false, closeDetail);
+      if (!this.intentionallyClosed && this.reconnectAttempts < 10) {
+        this.dropCount += 1;
+        const delayMs = Math.min(5000, Math.round(500 * Math.pow(1.6, this.reconnectAttempts)));
+        this.reconnectAttempts += 1;
+        this.emitTelemetry();
+        this.onStatus(false, `Connection interrupted · reconnecting (${this.reconnectAttempts})…`);
+        this.reconnectTimer = window.setTimeout(() => this.connect(), delayMs);
+      } else {
+        this.emitTelemetry();
+        this.onStatus(false, closeDetail);
+      }
     };
+  }
+
+  reconnect() {
+    this.intentionallyClosed = false;
+    this.reconnectAttempts = 0;
+    if (this.reconnectTimer !== undefined) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = undefined;
+    }
+    if (this.socket && this.socket.readyState !== WebSocket.CLOSED) {
+      const old = this.socket;
+      old.onclose = null;
+      old.close();
+    }
+    this.connect();
   }
 
   send(command: Command, event_id: string = crypto.randomUUID()): Promise<void> {
@@ -168,8 +286,13 @@ export class Relay {
   }
 
   close() {
+    this.intentionallyClosed = true;
+    if (this.reconnectTimer !== undefined) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = undefined;
+    }
     this.ready = false;
-    this.socket.close();
+    this.socket?.close();
   }
 
   private rejectPending(detail: string) {
